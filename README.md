@@ -57,52 +57,24 @@ Then open http://localhost:8080.
 
 If Python isn't installed, run `npx serve .` (this needs Node.js).
 
-## Put it on trilicit.live
+## On trilicit.live
 
-Everything under `public/` is served at `/static/` before the sign-in check, so the guide is public as soon as you copy it in.
+trilicit.live shows this repo on its public Learn page. You don't copy anything into the site.
 
-**1. Copy the folder into the site's repo**
+- **Every branch is a version.** Push a branch and it appears at `https://trilicit.live/learn/` within about three minutes, or straight away if the GitHub webhook is set up. Delete a branch and its version disappears.
+- **`main` is the main version,** at `https://trilicit.live/learn/terminal-options/`.
+- **The Command Galaxy link** (`https://trilicit.live/learn/command-galaxy/`) opens the `command-galaxy` branch if there is one, and `main` otherwise.
+- **Each branch has its own address:** `https://trilicit.live/learn/terminal-options/<branch>/`.
 
-```bash
-cp -r Terminal-Options ~/trilicit.live/public/
-```
+Keep these so a branch works on the site:
 
-After the next deploy, it lives at `https://trilicit.live/static/Terminal-Options/`.
+- `index.html` at the top of the repo. Without it, the site opens the first HTML page it finds.
+- Folder and file names in the same case as the links in the page (`css/app.css`, not `CSS/app.css`). Windows ignores case, but the server doesn't, so a wrong capital means a missing file there.
+- Relative links (`css/app.css`, not `/css/app.css`), so every branch finds its own files.
 
-**2. Optional: give it a nicer address, `/learn`**
+Pages on the site run in a sandbox, so they can't see members' sign-ins. Because of that, learned progress and game scores aren't saved between visits there. They are saved when you run the guide on your own computer.
 
-In `server.js`, add these lines right after the `/sitemap.xml` route. They must sit above the `// ---------- everything below needs a signed-in member ----------` block.
-
-```js
-// Command Galaxy: a public Terminal and Git guide at /learn
-app.use('/learn', (req, res, next) => { publicHeaders(res); next(); },
-  express.static(path.join(here, 'public', 'Terminal-Options'), { maxAge: '1h' }));
-```
-
-`publicHeaders` lets search engines and AI tools index the guide. The rest of the site stays `noindex`. Express automatically redirects `/learn` to `/learn/`, which keeps the relative links working.
-
-**3. Ship it**
-
-```bash
-cd ~/trilicit.live
-git add public/Terminal-Options server.js
-git commit -m "Add Command Galaxy terminal and Git guide at /learn"
-git push
-```
-
-Hostinger redeploys from GitHub. If auto-deploy is off, open the Node.js app in hPanel and click **Redeploy**.
-
-**4. Check it**
-
-Open `https://trilicit.live/learn/`, then press `Ctrl` + `Shift` + `R` to skip the cache.
-
-**If something's off**
-
-- **You see the login page:** the `/learn` lines sit below the sign-in block. Move them up.
-- **The page is unstyled:** open `https://trilicit.live/learn/` with the trailing slash. If that works, link to it that way.
-- **404:** check that the folder is at `public/Terminal-Options` and the name matches exactly, capitals included.
-
-The guide holds nothing private: no keys, passwords or addresses. Learned progress and game scores live only in each visitor's own browser (localStorage).
+The guide holds nothing private: no keys, passwords or addresses.
 
 ## Adding or editing commands
 
