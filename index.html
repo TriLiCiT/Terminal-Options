@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Command Galaxy</title>
+<meta name="claude:search" content="Command Galaxy is an interactive guide to Linux, Arch, WSL and Git terminal commands. Every command is split into colour-coded parts (command, subcommand, option, value, argument, operator) with an explanation for each, and the commands are laid out on a zoomable two-galaxy star map where options orbit as planets. It looks like a dark space atlas with orange, yellow, green and teal stars, plus quizzes, a decoder you can type into and a searchable guide; think cheat sheet, man page explorer or command line tutorial.">
+<meta name="description" content="Learn terminal and Git commands by colour: every part of a command is colour-coded and explained, on a zoomable star map with quizzes.">
+<meta name="theme-color" content="#03080A">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2303080A'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23FF7A1A'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%23FACC15' stroke-width='2.5'/%3E%3Ccircle cx='49' cy='22' r='4' fill='%232FD27A'/%3E%3Ccircle cx='17' cy='44' r='3' fill='%2319E3D0'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/orbitron.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/exo-2.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<a class="skip" href="#guide">Skip to the command guide</a>
+
+<header class="top" id="top">
+   <a class="brand" href="#start" aria-label="Command Galaxy, back to the top">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="6" class="b-core"/><circle cx="20" cy="20" r="13" class="b-orbit"/><circle cx="31.3" cy="13.5" r="3" class="b-p1"/><circle cx="9.5" cy="27.5" r="2.2" class="b-p2"/></svg>
+      <span>Command Galaxy</span>
+   </a>
+   <nav class="top-nav" aria-label="Sections">
+      <a href="#decode">Decoder</a>
+      <a href="#map">Star map</a>
+      <a href="#guide">Guide</a>
+      <button type="button" class="nav-play" data-play="decode">Play</button>
+   </nav>
+   <button type="button" class="top-search" id="topSearch" aria-label="Search the guide (press /)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+      <span>Search</span><kbd>/</kbd>
+   </button>
+   <div class="learned-meter" title="Commands you've marked as learned">
+      <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="lm-track"/><circle cx="18" cy="18" r="15" class="lm-fill" id="lmFill" pathLength="100"/></svg>
+      <span><b id="lmCount">0</b> learned</span>
+   </div>
+</header>
+
+<main id="start">
+   <!-- 1. the decoder: the colour-matching system, live -->
+   <section class="hero band" id="decode" aria-labelledby="heroTitle">
+      <div class="hero-head">
+         <h1 id="heroTitle">Read any command like a star chart</h1>
+         <p>Every command line is built from the same few parts. Command Galaxy gives each part its own colour, so you can see at a glance what runs, what it acts on and what changes its behaviour. Type a command, or pick one below, then hover any coloured part.</p>
+      </div>
+
+      <div class="decoder" id="decoder">
+         <div class="decoder-bar">
+            <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
+            <label for="decoderInput">Decoder</label>
+            <span class="decoder-note" id="decoderNote">Parts found: 0</span>
+         </div>
+         <div class="decoder-field">
+            <span class="decoder-prompt" aria-hidden="true">$</span>
+            <input id="decoderInput" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" value="sudo pacman -S --needed git base-devel">
+            <button type="button" class="decoder-clear" id="decoderClear" aria-label="Clear the decoder">
+               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+         </div>
+         <div class="decoder-out" id="decoderOut" aria-live="polite"></div>
+         <div class="presets" id="presets" aria-label="Try one of these"></div>
+      </div>
+
+      <ul class="roles" id="roles" aria-label="The colour key"></ul>
+   </section>
+
+   <!-- 2. the star map -->
+   <section class="map-sec" id="map" aria-labelledby="mapTitle">
+      <div class="band sec-head">
+         <h2 id="mapTitle">The star map</h2>
+         <p>Two galaxies: the Terminal on the left, Git on the right. Each constellation is a family of commands and the brightest stars are the ones you'll use every day. Zoom in and green moons appear: those are a command's options. Click a star to put its options in orbit.</p>
+      </div>
+      <div class="map-wrap" id="mapWrap">
+         <svg id="galaxy" aria-label="Star map of terminal and Git commands. Use the guide below for a keyboard friendly list." role="img"></svg>
+         <div class="map-tools">
+            <div class="map-find">
+               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+               <input id="mapFind" type="search" placeholder="Find a star, e.g. rebase or -r" aria-label="Find a command on the map" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="map-btns" role="group" aria-label="Map view">
+               <button type="button" data-fly="all">Both<span class="wide"> galaxies</span></button>
+               <button type="button" data-fly="sh" class="fly-sh">Terminal</button>
+               <button type="button" data-fly="git" class="fly-git">Git</button>
+            </div>
+            <div class="map-zoom" role="group" aria-label="Zoom">
+               <button type="button" data-zoom="in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+               <button type="button" data-zoom="out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            </div>
+         </div>
+         <p class="map-hint" id="mapHint" hidden>Hold Ctrl (or ⌘) and scroll to zoom. Drag to fly around.</p>
+         <div class="map-legend" aria-hidden="true">
+            <span><i class="lg-star r-prog"></i>Command</span>
+            <span><i class="lg-star r-sub"></i>Git subcommand</span>
+            <span><i class="lg-star r-op"></i>Operator</span>
+            <span><i class="lg-star r-arg"></i>Git guide</span>
+            <span><i class="lg-moon"></i>Options orbit</span>
+         </div>
+         <aside class="hud" id="hud" hidden aria-live="polite"></aside>
+      </div>
+   </section>
+
+   <!-- 3. the guide -->
+   <section class="guide band" id="guide" aria-labelledby="guideTitle">
+      <div class="sec-head">
+         <h2 id="guideTitle">The guide</h2>
+         <p>Every command with an in-depth explanation, a real-life use, a colour-decoded example and every option explained. Mark commands as learned to light up their stars.</p>
+      </div>
+      <div class="guide-bar">
+         <div class="tabs" role="tablist" aria-label="Galaxy">
+            <button type="button" role="tab" id="tab-sh" aria-selected="true" data-tab="sh" class="r-prog">Terminal <span id="countSh"></span></button>
+            <button type="button" role="tab" id="tab-git" aria-selected="false" data-tab="git" class="r-sub">Git <span id="countGit"></span></button>
+         </div>
+         <div class="guide-find">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+            <input id="guideFind" type="search" placeholder="Search commands, options or what you want to do" aria-label="Search the guide" autocomplete="off" spellcheck="false">
+         </div>
+         <div class="levels" role="group" aria-label="How often you'll use it">
+            <button type="button" data-level="all" aria-pressed="true">All</button>
+            <button type="button" data-level="everyday" aria-pressed="false"><i class="dot lv-everyday"></i>Everyday</button>
+            <button type="button" data-level="handy" aria-pressed="false"><i class="dot lv-handy"></i>Handy</button>
+            <button type="button" data-level="deep" aria-pressed="false"><i class="dot lv-deep"></i>Deep space</button>
+            <button type="button" data-level="todo" aria-pressed="false">Not learned yet</button>
+         </div>
+      </div>
+      <nav class="jump" id="jump" aria-label="Jump to a constellation"></nav>
+      <div id="guideList" role="tabpanel" aria-labelledby="tab-sh"></div>
+      <p class="empty" id="guideEmpty" hidden>No commands match that search. Try a shorter word, an option like -r, or switch galaxy.</p>
+   </section>
+</main>
+
+<footer class="foot band">
+   <p>Built by TriLLiCiT. Terminal pages follow the Arch Linux manual pages; Git pages follow the official Git documentation.</p>
+   <p><a href="https://man.archlinux.org/">Arch manual pages</a> <a href="https://git-scm.com/docs">Git documentation</a> <a href="https://learn.microsoft.com/windows/wsl/">WSL documentation</a></p>
+</footer>
+
+<!-- the command drawer (non-modal, so the map stays usable) -->
+<dialog class="drawer" id="drawer" aria-labelledby="dTitle"></dialog>
+
+<!-- games -->
+<dialog class="play" id="play" aria-labelledby="playTitle">
+   <div class="play-head">
+      <h2 id="playTitle">Play</h2>
+      <div class="tabs" role="tablist" aria-label="Game">
+         <button type="button" role="tab" data-game="decode" aria-selected="true">Decode it</button>
+         <button type="button" role="tab" data-game="which" aria-selected="false">Which command?</button>
+      </div>
+      <p class="play-score"><span>Score <b id="pScore">0</b></span><span>Streak <b id="pStreak">0</b></span><span>Best <b id="pBest">0</b></span></p>
+      <button type="button" class="icon-btn" id="playClose" aria-label="Close the game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+   </div>
+   <div class="play-body" id="playBody"></div>
+</dialog>
+
+<script src="js/shell-data.js"></script>
+<script src="js/shell-about.js"></script>
+<script src="js/shell-options-deep.js"></script>
+<script src="js/git-data.js"></script>
+<script src="js/git-about.js"></script>
+<script src="js/git-options.js"></script>
+<script src="js/git-options-deep.js"></script>
+<script src="js/anatomy.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/galaxy.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
