@@ -39,10 +39,22 @@ Terminal-Options/
     ├── anatomy.js      the colour-coding engine
     ├── fx.js           starfield, pulsars and lightning on every click
     ├── galaxy.js       the star map
-    └── app.js          decoder, guide, drawer, games
+    ├── app.js          decoder, guide, drawer, games
+    └── native.js       Android app only: the Back button (does nothing on the web)
 ```
 
-The app has no build step and no outside requests, so it runs under a strict Content-Security-Policy (`script-src 'self'`).
+The web page has no build step and no outside requests, so it runs under a strict Content-Security-Policy (`script-src 'self'`).
+
+These files only build the Android app (see "Android app" below):
+
+```
+├── .github/workflows/android.yml  GitHub builds the APK on every push
+├── android/                Android project (Capacitor)
+├── assets/                 icon and splash pictures, drawn by scripts/make-icon-sources.mjs
+├── scripts/build-www.mjs   copies the page into www/ for the app
+├── capacitor.config.json   app id, name and colours
+└── package.json            Capacitor and the build commands
+```
 
 ## Try it on your computer
 
@@ -75,6 +87,65 @@ Keep these so a branch works on the site:
 Pages on the site run in a sandbox, so they can't see members' sign-ins. Because of that, learned progress and game scores aren't saved between visits there. They are saved when you run the guide on your own computer.
 
 The guide holds nothing private: no keys, passwords or addresses.
+
+## Android app
+
+Command Galaxy is also an Android app. It works offline, and unlike the trilicit.live version it keeps your learned commands and game scores.
+GitHub builds it on every push and puts it on the repo's Releases page.
+
+**Install it**
+
+1. On your Android phone, open https://github.com/TriLiCiT/Terminal-Options/releases/download/app-main/Command-Galaxy.apk
+2. Open the downloaded file. The first time, Android asks you to allow installs from your browser ("Install unknown apps"): allow it, go back and tap **Install**.
+3. If Play Protect warns that it doesn't recognise the developer, tap **More details**, then **Install anyway**. It says this about every app that doesn't come from the Play Store.
+
+**Every branch is its own app.** Push a branch and its build appears as the release `app-<branch>`, with the file `Command-Galaxy-<branch>.apk`. It installs beside the main app, named "CG <branch>". Delete the branch and its release is deleted too.
+
+**Set up your signing key (once)**
+
+Android only installs a new version over an old one when both are signed with the same key. Until you add a key, GitHub makes debug builds: they work, but you have to uninstall the old one before installing a new one (which also clears your progress).
+
+In WSL (Arch), make the key. `keytool` comes with Java:
+
+```bash
+sudo pacman -S --needed jdk-openjdk
+cd ~
+keytool -genkeypair -v -keystore command-galaxy.keystore -storetype PKCS12 \
+  -alias commandgalaxy -keyalg RSA -keysize 4096 -validity 10000 \
+  -dname "CN=TriLiCiT, O=trilicit.live"
+base64 -w0 command-galaxy.keystore > keystore-base64.txt
+```
+
+`keytool` asks for a password twice. Pick a long one and save it in your password manager.
+
+Then add two secrets on GitHub: **Terminal-Options > Settings > Secrets and variables > Actions > New repository secret**.
+
+- `ANDROID_KEYSTORE_BASE64`: everything in `keystore-base64.txt`
+- `ANDROID_KEYSTORE_PASSWORD`: the password
+
+Or, with the GitHub CLI:
+
+```bash
+gh secret set ANDROID_KEYSTORE_BASE64 -R TriLiCiT/Terminal-Options < keystore-base64.txt
+gh secret set ANDROID_KEYSTORE_PASSWORD -R TriLiCiT/Terminal-Options
+rm keystore-base64.txt
+```
+
+Back up `command-galaxy.keystore` somewhere safe, outside this repo (`.gitignore` keeps it out of Git anyway). Without it, later builds can't update the app on your phone.
+
+Then open **Actions > Android app > Run workflow**, or push anything. Uninstall the debug build once before installing the first signed one. From then on, each new version installs over the last.
+
+**If an update won't install** ("App not installed" or "conflicts with an existing package"), the new build was signed with a different key than the one on your phone. Uninstall the app and install the new APK.
+
+**Build it on your own computer** (optional; needs Node.js 24, JDK 21 and the Android SDK, or Android Studio):
+
+```bash
+npm install
+npm run android:sync          # copies the page into the Android project
+cd android && ./gradlew assembleDebug
+```
+
+The APK lands in `android/app/build/outputs/apk/debug/`. To change the icon, edit `scripts/make-icon-sources.mjs`, then run `node scripts/make-icon-sources.mjs && npm run android:icons`.
 
 ## Adding or editing commands
 

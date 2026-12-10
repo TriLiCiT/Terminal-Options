@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- app_name and title_activity_main come from app/build.gradle (CG_APP_LABEL), so branch builds get their own name -->
+    <string name="package_name">live.trilicit.commandgalaxy</string>
+    <string name="custom_url_scheme">live.trilicit.commandgalaxy</string>
+</resources>

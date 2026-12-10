@@ -1,0 +1,18 @@
+{
+  "appId": "live.trilicit.commandgalaxy",
+  "appName": "Command Galaxy",
+  "webDir": "www",
+  "backgroundColor": "#03080A",
+  "android": {
+    "backgroundColor": "#03080A",
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "style": "DARK"
+    }
+  }
+}

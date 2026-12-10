@@ -1,0 +1,23 @@
+{
+  "name": "command-galaxy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Command Galaxy: the colour-coded terminal and Git guide, also packaged as an Android app with Capacitor.",
+  "scripts": {
+    "build": "node scripts/build-www.mjs",
+    "android:sync": "node scripts/build-www.mjs && cap sync android",
+    "android:icons": "capacitor-assets generate --android --iconBackgroundColor \"#03080A\" --iconBackgroundColorDark \"#03080A\" --splashBackgroundColor \"#03080A\" --splashBackgroundColorDark \"#03080A\""
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.1.1"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

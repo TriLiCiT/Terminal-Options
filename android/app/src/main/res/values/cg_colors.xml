@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Command Galaxy's deep-space background (same as --bg in css/app.css) -->
+    <color name="cg_space">#03080A</color>
+</resources>

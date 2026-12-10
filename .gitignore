@@ -1,0 +1,6 @@
+# Android app build (see README: "Android app"). android/ has its own .gitignore for Gradle output.
+node_modules/
+www/
+*.keystore
+*.jks
+keystore*.txt

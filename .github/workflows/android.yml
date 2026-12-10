@@ -1,0 +1,163 @@
+# Builds Command Galaxy as an Android app (APK) on every push, to every branch, and publishes it as a
+# GitHub Release you can download straight to a phone:
+#   main     -> https://github.com/TriLiCiT/Terminal-Options/releases/download/app-main/Command-Galaxy.apk
+#   a branch -> release "app-<branch>", file Command-Galaxy-<branch>.apk, installed as its own app ("CG <branch>")
+# Deleting a branch deletes its release too.
+#
+# Signing: with the repository secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (README: "Android app"),
+# every build is signed with your key, so a new version installs over the old one and keeps your progress.
+# Without them it makes a debug build, which installs fine but must replace (uninstall) the previous one.
+name: Android app
+
+on:
+  push:
+    branches: ['**']
+  delete:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # to create the releases
+
+concurrency:
+  group: android-${{ github.event_name == 'delete' && github.event.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    if: github.event_name != 'delete' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Name this build
+        id: meta
+        env:
+          BRANCH: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          RUN: ${{ github.run_number }}
+        run: |
+          slug=$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-40)
+          [ -n "$slug" ] || slug=branch
+          if [ "$BRANCH" = "$DEFAULT_BRANCH" ]; then
+            suffix=''; label='Command Galaxy'; file='Command-Galaxy.apk'; version="1.0.$RUN"; main=true
+          else
+            alnum=$(printf '%s' "$slug" | tr -cd 'a-z0-9' | cut -c1-30)
+            case "$alnum" in ''|[0-9]*) alnum="b$alnum" ;; esac
+            suffix=".$alnum"
+            label=$(printf 'CG %s' "$BRANCH" | tr -cd 'A-Za-z0-9 ._-' | cut -c1-30)
+            file="Command-Galaxy-$slug.apk"; version="1.0.$RUN-$slug"; main=false
+          fi
+          {
+            echo "slug=$slug"; echo "tag=app-$slug"; echo "file=$file"; echo "main=$main"
+            echo "suffix=$suffix"; echo "label=$label"; echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+          echo "Building $label $version ($file)"
+
+      - name: Build the web app into www/
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          npx cap sync android
+
+      - name: Unpack the signing key
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/command-galaxy.keystore"
+            echo "file=$RUNNER_TEMP/command-galaxy.keystore" >> "$GITHUB_OUTPUT"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No ANDROID_KEYSTORE_BASE64 secret, so this is a debug build. See README: Android app."
+          fi
+
+      - name: Build the APK
+        working-directory: android
+        env:
+          CG_VERSION_CODE: ${{ github.run_number }}
+          CG_VERSION_NAME: ${{ steps.meta.outputs.version }}
+          CG_APP_ID_SUFFIX: ${{ steps.meta.outputs.suffix }}
+          CG_APP_LABEL: ${{ steps.meta.outputs.label }}
+          CG_KEYSTORE_FILE: ${{ steps.key.outputs.file }}
+          CG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          CG_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          CG_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'commandgalaxy' }}
+        run: |
+          chmod +x gradlew
+          mkdir -p ../dist
+          if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
+            ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "../dist/${{ steps.meta.outputs.file }}"
+          else
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "../dist/${{ steps.meta.outputs.file }}"
+          fi
+          rm -f "$RUNNER_TEMP/command-galaxy.keystore"
+          ls -l ../dist
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          FILE: ${{ steps.meta.outputs.file }}
+          LABEL: ${{ steps.meta.outputs.label }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          MAIN: ${{ steps.meta.outputs.main }}
+          SIGNED: ${{ steps.key.outputs.signed }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          short=$(git rev-parse --short HEAD)
+          subject=$(git log -1 --format=%s)
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$FILE"
+          {
+            echo "**$LABEL** $VERSION, built from \`$BRANCH\` at $short: $subject"
+            echo
+            echo "On your Android phone, open this link and install: $url"
+            echo
+            if [ "$SIGNED" = "true" ]; then
+              echo "Signed with your key: it installs over the previous version and keeps your progress."
+            else
+              echo "Debug build (no signing key set up yet): uninstall the previous version before installing this one."
+            fi
+            if [ "$MAIN" != "true" ]; then
+              echo
+              echo "This branch build is a separate app, so it sits beside the main Command Galaxy."
+            fi
+          } > notes.md
+          git tag -f "$TAG" "$GITHUB_SHA"
+          git push -f origin "refs/tags/$TAG"
+          if [ "$MAIN" = "true" ]; then flags=(--latest --prerelease=false); else flags=(--latest=false --prerelease); fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$LABEL ($BRANCH)" --notes-file notes.md "${flags[@]}"
+          else
+            gh release create "$TAG" --title "$LABEL ($BRANCH)" --notes-file notes.md --verify-tag "${flags[@]}"
+          fi
+          gh release upload "$TAG" "dist/$FILE" --clobber
+          echo "Download: $url" >> "$GITHUB_STEP_SUMMARY"
+
+  cleanup:
+    if: github.event_name == 'delete' && github.event.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete the deleted branch's release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.ref }}
+        run: |
+          slug=$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-40)
+          [ -n "$slug" ] || slug=branch
+          gh release delete "app-$slug" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || echo "No release for $BRANCH"
