@@ -255,18 +255,19 @@
    });
 
    /* ================= 1. decoder ================= */
+   // [what it does, the command]: shown in the Examples menu
    const PRESETS = [
-      'sudo pacman -S --needed git base-devel',
-      'git commit -am "Fix the login redirect"',
-      'tar -czvf site-backup.tar.gz ~/site',
-      'grep -rn "TODO" src | wc -l',
-      'find . -name "*.log" -mtime +7 -delete',
-      'git log --oneline --graph -10',
-      'ssh -i ~/.ssh/linode -p 2222 root@203.0.113.7',
-      'sudo systemctl enable --now nginx',
-      'rsync -avz --delete site/ deploy@trilicit.live:/var/www/site/',
-      'git push -u origin feature/login',
-      'du -h --max-depth=1 | sort -h > sizes.txt',
+      ['Install the build tools on Arch', 'sudo pacman -S --needed git base-devel'],
+      ['Commit every tracked change', 'git commit -am "Fix the login redirect"'],
+      ['Back up a folder as a .tar.gz', 'tar -czvf site-backup.tar.gz ~/site'],
+      ['Count the TODOs in a project', 'grep -rn "TODO" src | wc -l'],
+      ['Delete logs older than a week', 'find . -name "*.log" -mtime +7 -delete'],
+      ['Show recent history as a graph', 'git log --oneline --graph -10'],
+      ['Log in to a server with a key', 'ssh -i ~/.ssh/linode -p 2222 root@203.0.113.7'],
+      ['Start a service now and at boot', 'sudo systemctl enable --now nginx'],
+      ['Mirror a website to a server', 'rsync -avz --delete site/ deploy@trilicit.live:/var/www/site/'],
+      ['Push a new branch to GitHub', 'git push -u origin feature/login'],
+      ['Folder sizes, smallest first', 'du -h --max-depth=1 | sort -h > sizes.txt'],
    ];
    const decoder = $('#decoder'), dIn = $('#decoderInput'), dOut = $('#decoderOut');
    function decode() {
@@ -281,18 +282,70 @@
       dOut.appendChild(el);
       const n = el._tokens.filter((t) => t.role !== 'sp').length;
       $('#decoderNote').textContent = `Parts found: ${n}`;
+      $$('#exMenu [data-line]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.line === line)));
       if (!reduce()) $$('.tok', el).forEach((t, i) => { t.style.animationDelay = `${i * 45}ms`; t.classList.add('pop'); });
    }
    let decodeTimer = 0;
    dIn.addEventListener('input', () => { clearTimeout(decodeTimer); decodeTimer = setTimeout(decode, 140); });
    $('#decoderClear').addEventListener('click', () => { dIn.value = ''; decode(); dIn.focus(); });
-   $('#presets').innerHTML = PRESETS.map((p) => `<button type="button" class="preset" data-line="${esc(p)}">${esc(p)}</button>`).join('');
-   $('#presets').addEventListener('click', (e) => {
-      const b = e.target.closest('.preset');
+   // each example is shown already split into colours
+   const tint = (line) => A.analyze(line).map((t) => (t.role === 'sp' ? esc(t.text) : `<span class="r-${t.role}">${esc(t.text)}</span>`)).join('');
+   $('#exMenu').innerHTML = PRESETS.map(([what, line], i) => `<button type="button" role="menuitem" class="drop-item ex-item" data-line="${esc(line)}" style="--i:${i}"><span class="ex-what">${esc(what)}</span><code class="ex-line">${tint(line)}</code></button>`).join('');
+   $('#exMenu').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-line]');
       if (!b) return;
       dIn.value = b.dataset.line;
       decode();
+      dropOpen($('#exPop'), false);
+      dIn.focus({ preventScroll: true });
    });
+
+   /* ---------- drop-down menus: Examples, Show and Families ---------- */
+   const drops = $$('.drop');
+   function dropOpen(drop, open) {
+      const btn = $('.drop-btn', drop), menu = $('.drop-menu', drop);
+      if (open === !menu.hidden) return;
+      if (open) drops.forEach((d) => d !== drop && dropOpen(d, false));
+      menu.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      drop.classList.toggle('is-open', open);
+      if (!open) return;
+      // keep the menu on screen: open it leftwards when there's no room, then nudge it inside the edges
+      // (measured from the button and the menu's layout size, because the opening animation scales the menu)
+      const box = drop.getBoundingClientRect(), w = menu.offsetWidth, vw = document.documentElement.clientWidth;
+      const end = box.left + w > vw - 10;
+      drop.classList.toggle('to-end', end);
+      const left = end ? box.right - w : box.left;
+      const dx = left < 10 ? 10 - left : left + w > vw - 10 ? vw - 10 - (left + w) : 0;
+      menu.style.setProperty('--dx', `${Math.round(dx)}px`);
+      const bottom = box.bottom + 10 + menu.offsetHeight;
+      if (bottom > innerHeight) scrollBy({ top: Math.max(0, Math.min(bottom - innerHeight + 16, box.top - 70)), behavior: reduce() ? 'auto' : 'smooth' });
+      const first = $('.drop-item[aria-checked="true"], .drop-item[aria-current="true"]', menu) || $('.drop-item', menu);
+      if (first) first.focus({ preventScroll: true });
+   }
+   document.addEventListener('click', (e) => {
+      const btn = e.target.closest('.drop-btn');
+      if (btn) { const d = btn.closest('.drop'); dropOpen(d, $('.drop-menu', d).hidden); return; }
+      if (!e.target.closest('.drop-menu')) drops.forEach((d) => dropOpen(d, false));
+   });
+   drops.forEach((d) => {
+      // arrow keys move through the items; tabbing out closes the menu
+      $('.drop-menu', d).addEventListener('keydown', (e) => {
+         const items = $$('.drop-item', d), i = items.indexOf(document.activeElement);
+         const to = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: items.length - 1 }[e.key];
+         if (to == null || !items.length) return;
+         e.preventDefault();
+         items[(to + items.length) % items.length].focus();
+      });
+      d.addEventListener('focusout', (e) => { if (e.relatedTarget && !d.contains(e.relatedTarget)) dropOpen(d, false); });
+   });
+   function closeDrops() {
+      const d = drops.find((x) => x.classList.contains('is-open'));
+      if (!d) return false;
+      dropOpen(d, false);
+      $('.drop-btn', d).focus({ preventScroll: true });
+      return true;
+   }
 
    // the colour key: hover or click a role to light up every part with that colour
    const ROLE_ORDER = ['prog', 'sub', 'flag', 'val', 'arg', 'op', 'cmt'];
@@ -614,7 +667,10 @@
    function renderGuide() {
       $$('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
       guideList.setAttribute('aria-labelledby', 'tab-' + tab);
-      $$('[data-level]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === level)));
+      $$('#showMenu [data-level]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.level === level)));
+      const pick = $(`#showMenu [data-level="${level}"]`);
+      $('#showLabel').textContent = pick.dataset.short || pick.querySelector('b').textContent;
+      $('#showPop').classList.toggle('is-set', level !== 'all');
       const hits = query.trim() ? new Set(matchStops(query).map((s) => s.id)) : null;
       paintTabCounts(hits);
       const ok = (s) => (!hits || hits.has(s.id)) && (level === 'all' || (level === 'todo' ? !learned.has(s.id) : s.level === level));
@@ -629,7 +685,10 @@
       }).join('');
       guideList.innerHTML = html;
       $('#guideEmpty').hidden = shown > 0;
-      $('#jump').innerHTML = LINES[tab].filter((L) => L.stops.some(ok)).map((L) => `<a href="#c-${tab}-${slug(L.id)}" style="--c:${L.nebula}">${esc(L.short || L.name)}</a>`).join('');
+      // the Families menu lists only the families that have something to show, with how many
+      $('#famMenu').innerHTML = LINES[tab].map((L) => [L, L.stops.filter(ok).length]).filter(([, n]) => n).map(([L, n], i) =>
+         `<a class="drop-item fam-item" href="#c-${tab}-${slug(L.id)}" style="--c:${L.nebula};--i:${i}"><span class="fam-code">${esc(L.code)}</span><b>${esc(L.short || L.name)}</b><em>${n}</em></a>`).join('')
+         || '<p class="fam-none">Nothing matches right now.</p>';
    }
    $('.tabs[aria-label="Galaxy"]').addEventListener('click', (e) => {
       const b = e.target.closest('[data-tab]');
@@ -644,11 +703,13 @@
       renderGuide();
       $(`#tab-${tab}`).focus();
    });
-   $('.levels').addEventListener('click', (e) => {
+   $('#showMenu').addEventListener('click', (e) => {
       const b = e.target.closest('[data-level]');
       if (!b) return;
       level = b.dataset.level;
       renderGuide();
+      dropOpen($('#showPop'), false);
+      $('#showPop .drop-btn').focus({ preventScroll: true });
    });
    const guideFind = $('#guideFind');
    let findTimer = 0;
@@ -662,12 +723,18 @@
          renderGuide();
       }, 120);
    });
-   $('#jump').addEventListener('click', (e) => {
+   $('#famMenu').addEventListener('click', (e) => {
       const a = e.target.closest('a');
       if (!a) return;
       e.preventDefault();
+      dropOpen($('#famPop'), false);
       const t = document.getElementById(a.getAttribute('href').slice(1));
-      if (t) t.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' });
+      if (!t) return;
+      t.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' });
+      // the family you jumped to flashes once so you can see where you landed
+      t.classList.remove('is-landed'); void t.offsetWidth; t.classList.add('is-landed');
+      t.setAttribute('tabindex', '-1');   // so the next Tab carries on from this family
+      t.focus({ preventScroll: true });
    });
    guideList.addEventListener('click', (e) => {
       const c = e.target.closest('[data-card]');
@@ -1188,6 +1255,7 @@
    /* ================= keyboard and links ================= */
    document.addEventListener('keydown', (e) => {
       const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
+      if (e.key === 'Escape' && closeDrops()) return;
       if (e.key === 'Escape' && seed.classList.contains('is-open')) { seedMenu(false); seedBtn.focus(); return; }
       if (e.key === 'Escape' && !pcard.hidden && !play.open) { hidePcard(); return; }
       if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K') && !play.open) { e.preventDefault(); openPalette(); return; }
