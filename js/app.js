@@ -1026,5 +1026,6 @@
    const stat = document.createElement('p');
    stat.className = 'hero-stat';
    stat.textContent = `${STOPS.filter((s) => s.galaxy === 'sh').length} terminal commands and ${STOPS.filter((s) => s.galaxy === 'git').length} Git commands, with ${optionTotal} options explained.`;
-   $('.hero-head').appendChild(stat);
+   const getApp = $('.hero-head .get-app');   // web only; the Android app has no download button
+   if (getApp) getApp.before(stat); else $('.hero-head').appendChild(stat);
 })();

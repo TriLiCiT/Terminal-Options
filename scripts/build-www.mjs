@@ -29,7 +29,13 @@ for (const [from, to] of bundles) {
 }
 
 const indexFile = path.join(out, 'index.html');
-const html = fs.readFileSync(indexFile, 'utf8');
+let html = fs.readFileSync(indexFile, 'utf8');
+
+// Leave out website-only parts, such as the "Get the Android app" button.
+const opens = (html.match(/<!-- web-only/g) || []).length;
+const closes = (html.match(/<!-- \/web-only -->/g) || []).length;
+if (opens !== closes) throw new Error('index.html: every <!-- web-only --> needs a matching <!-- /web-only -->');
+html = html.replace(/[ \t]*<!-- web-only[\s\S]*?<!-- \/web-only -->[ \t]*\n?/g, '');
 const hook = '<script src="js/native.js"></script>';
 if (!html.includes(hook)) throw new Error('index.html must load js/native.js');
 const tags = bundles.map(([, to]) => `<script src="${to}"></script>`).join('\n');

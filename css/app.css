@@ -123,6 +123,18 @@ svg { flex: none; }
 .hero-head p { color: var(--muted); font-size: 1.08rem; max-width: 64ch; }
 .hero-head .hero-stat { color: var(--dim); font-size: .95rem; }
 
+/* the Android app download (website only) */
+.get-app { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.get-app span { color: var(--dim); font-size: .92rem; }
+.app-btn { --c: var(--flag); --pc: var(--flag); border-color: rgba(47, 210, 122, .6); background: rgba(47, 210, 122, .12); color: #BFF5D6; }
+.app-btn:hover { background: rgba(47, 210, 122, .2); box-shadow: 0 0 22px -6px rgba(47, 210, 122, .9); }
+.app-btn svg { stroke-width: 2; }
+.is-app .get-app { display: none; }
+@media (min-width: 1000px) {
+   .hero-head:has(.get-app) h1 { grid-row: span 3; }
+   .hero-head .get-app { grid-column: 2; }
+}
+
 .decoder { position: relative; border-radius: 22px; padding: 1px; background: linear-gradient(120deg, var(--prog), var(--sub) 25%, var(--flag) 50%, var(--val) 75%, var(--arg));
    box-shadow: 0 30px 80px -30px rgba(25, 227, 208, .35), 0 0 0 1px rgba(255, 255, 255, .04); }
 .decoder > * { background: #050D12; }
