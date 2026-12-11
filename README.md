@@ -1,18 +1,18 @@
 # Command Galaxy
 
-An interactive guide to Linux, Arch, WSL and Git commands. Every command line is split into colour-coded parts, and each part is explained. This version is a rain-soaked rainforest at night: rain that leans with the wind, fireflies, the odd flash of distant lightning, and the galaxy glimpsed through the canopy.
+An interactive guide to Linux, Arch, WSL and Git commands. Every command line is split into colour-coded parts, and each part is explained. This version is a jungle at night where everything glows: commands hang as blooms on vines, spores drift up the screen, and every click strikes lightning.
 
-It all fits on one screen. Instead of a long page there are three tabs (a bottom bar on phones) and menus that open where you need them:
+The page scrolls from top to bottom: the decoder and its colour key, the jungle map, then the field guide.
 
-- **Decode:** type any command and watch it split into colours. Hover a part (or tap it on a phone) and its explanation lights up in the same colour. Click a command, option or operator to open its page. The colour key is a seven-petal flower: point at a petal to light up that colour in the decoder, click it to keep it lit.
-- **Canopy map:** two groves, Terminal and Git. Each family of commands is a cluster of lights, and the brighter the light, the more often you'll use that command. Zoom in and small green lights appear: those are the command's options. Click a command and its options circle it; click one to read its full explanation right on the map. "How it works" opens the legend.
-- **Field guide:** the families are branches that fold open one at a time, so the list stays short. Pick a command and its page opens beside the branches, in three tabs: Overview (what it does, a real-life use, a pro tip), Example (decoded) and Options (every option, each with a deep dive). The page remembers which tab you were on. Filter the branches, or use the Show menu to see only everyday, handy or deep-forest commands, or the ones you haven't learned yet.
+- **Decoder:** type any command and watch it split into colours. Hover a part (or tap it on a phone) and its explanation lights up in the same colour. Click a command, option or operator to open its page. The colour key is a seven-petal flower: point at a petal to light up that colour in the decoder, click it to keep it lit.
+- **Jungle map:** two canopy vines, Terminal on top and Git below. Every family of commands hangs down as a vine (big families split into strands), and each command glows on it as a bloom: everyday commands near the canopy and brightest, deep ones down at the tips. Zoom in and tiny green buds appear: a command's options. Tap a bloom and its options sprout around it; tap one to read its full explanation right on the map.
+- **Field guide:** big neon cards for every command, grouped by family, with a light trail that runs round a card when you point at it. Search, filter by how often you'd use a command, and mark commands as learned to light up their blooms. Each command's page slides out from the side, with chips at the top to jump to its overview, real-life use, example, options and pro tip.
 - **Search everything:** press `/` or `Ctrl K` (or the Search button) for a palette that finds commands and options together. Try `rebase`, `-r`, or a command with an option like `tar -x`. Arrow keys move, Enter opens.
-- **The seed:** the round button in the corner blooms into a quick menu: Surprise me, Search, Play, jump to the Terminal or Git grove, and rain on or off.
+- **Quick menu:** the glowing button in the corner blooms into Surprise me, Search, Play, jump to the Terminal or Git vine, and spores on or off.
 - **Deep dives everywhere:** in every colour key, in the decoder and in the examples, parts that have a full explanation get a Deep dive button. Stacked letters like `-czvf` get one explanation per letter.
 - **Play:** "Decode it" hides the colours, and you click the part a question asks for. In "Which command?" you read a real-life story with the command's name hidden, then pick the command.
 
-Every click ripples like a drop on a pond, with a lightning strike and a few leaves in the colour of what you clicked. With reduced motion turned on in your system settings, the effects calm down to one soft ring and the rain stands still.
+Every click fires a pulsar, a lightning strike and a few leaves in the colour of what you clicked. With reduced motion turned on in your system settings, the effects calm down to one soft ring and the spores stand still.
 
 ## The colour key
 
@@ -42,9 +42,9 @@ Terminal-Options/
     ├── git-options.js  Git options, actions and argument hints
     ├── git-options-deep.js  an in-depth explanation for every Git option
     ├── anatomy.js      the colour-coding engine
-    ├── fx.js           the weather (rain, fireflies, lightning) and the ripple on every click
-    ├── galaxy.js       the map
-    ├── app.js          tabs, decoder, field guide, command page, search, quick menu, games
+    ├── fx.js           spores, fireflies, and the pulsar, lightning and leaves on every click
+    ├── galaxy.js       the jungle map
+    ├── app.js          decoder, map, field guide, command page, search, quick menu, games
     └── native.js       Android app only: the Back button (does nothing on the web)
 ```
 

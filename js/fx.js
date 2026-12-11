@@ -1,14 +1,14 @@
 /*
  * Command Galaxy: effects
  * ----------------------------------------------------------------------
- *   - weather behind the whole app: rain that leans with the wind (it follows your pointer),
- *     fireflies, a few stars through the canopy and the odd soft flash of distant lightning
- *   - every click on anything clickable fires ripples, a lightning strike and a few leaves
+ *   - the jungle at night behind the whole app: glowing spores drifting up (they lean toward
+ *     your pointer), fireflies and the odd far-off flash of lightning
+ *   - every click on anything clickable fires a pulsar, a lightning strike and a few leaves
  *     in the colour of what you clicked
- *   - FX.weather(on) turns the rain and fireflies on or off
+ *   - FX.weather(on) turns the spores and fireflies on or off
  *   - FX.burst(x, y, color, power) lets the app fire one on purpose (right answers, learned!)
  *
- * Calm when the system asks for reduced motion: one soft ring, no bolts, still rain.
+ * Calm when the system asks for reduced motion: one soft ring, no bolts, still spores.
  */
 window.FX = (() => {
    'use strict';
@@ -18,103 +18,77 @@ window.FX = (() => {
    const ROLE = { prog: '#FF7A1A', sub: '#FACC15', flag: '#2FD27A', val: '#19E3D0', arg: '#A78BFA', op: '#FF4D8D', cmt: '#8AA5A0' };
    const CLICKABLE = 'button, a[href], summary, [role="button"], [role="tab"], .tok, .star, .planet, .core, .const-label, .galaxy-title, input[type="checkbox"], select';
 
-   /* ---------------- weather: rain, fireflies and the odd flash of lightning ---------------- */
+   /* ---------------- the jungle at night: glowing spores, fireflies, a far-off flash ---------------- */
    let weatherOn = true, weatherDraw = null;
+   const SPORE = ['182,255,59', '25,227,208', '47,210,122', '250,204,21', '255,122,26', '167,139,250'];
    function sky(canvas) {
       const ctx = canvas.getContext('2d');
-      let w = 0, h = 0, dpr = 1, drops = [], splashes = [], flies = [], stars = [], raf = 0, last = 0;
-      let wind = -1.1, targetWind = -1.1, flash = null, nextFlash = 0;
-      const drop = (anywhere) => {
-         const z = 0.25 + Math.random() * 0.75;                  // depth: near drops are long, fast and bright
-         return { x: Math.random() * (w + 240) - 120, y: anywhere ? Math.random() * h : -40 - Math.random() * h * 0.3, z,
-            len: 9 + z * 20, speed: 8 + z * 14, land: z > 0.8 ? h * (0.4 + Math.random() * 0.6) : h + 60 };
+      let w = 0, h = 0, dpr = 1, spores = [], flies = [], raf = 0, last = 0, drift = 0, targetDrift = 0, flash = null, nextFlash = 0;
+      const spore = (anywhere) => {
+         const z = 0.3 + Math.random() * 0.7;                      // depth: near spores are bigger, faster, brighter
+         return { x: Math.random() * w, y: anywhere ? Math.random() * h : h + 10 + Math.random() * 60, z, r: 0.6 + z * 1.8,
+            vy: -(0.12 + z * 0.4), p: Math.random() * 7, c: SPORE[Math.random() < 0.55 ? 0 : (1 + Math.random() * (SPORE.length - 1)) | 0] };
       };
-      const fly = () => ({ x: Math.random() * w, y: h * (0.25 + Math.random() * 0.75), vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.25,
-         p: Math.random() * Math.PI * 2, s: 0.6 + Math.random() * 0.9, c: Math.random() < 0.8 ? '217,243,107' : '25,227,208' });
+      const fly = () => ({ x: Math.random() * w, y: h * (0.15 + Math.random() * 0.85), vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.25,
+         p: Math.random() * Math.PI * 2, s: 0.6 + Math.random() * 0.9, c: Math.random() < 0.75 ? '217,243,107' : '25,227,208' });
       const size = () => {
          dpr = Math.min(2, window.devicePixelRatio || 1);
          w = window.innerWidth; h = window.innerHeight;
          canvas.width = w * dpr; canvas.height = h * dpr;
          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-         drops = Array.from({ length: Math.min(300, Math.round((w * h) / 6200)) }, () => drop(true));
-         flies = Array.from({ length: Math.max(8, Math.min(22, Math.round(w / 70))) }, fly);
-         // the galaxy, glimpsed through gaps in the canopy
-         stars = Array.from({ length: Math.round(w / 9) }, () => ({ x: Math.random() * w, y: Math.random() * h * 0.42, r: 0.4 + Math.random() * 1.1, p: Math.random() * 7 }));
+         spores = Array.from({ length: Math.min(140, Math.round((w * h) / 11000)) }, () => spore(true));
+         flies = Array.from({ length: Math.max(8, Math.min(20, Math.round(w / 80))) }, fly);
          draw(0, true);
       };
+      function glowDot(x, y, r, c, a) {
+         const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
+         g.addColorStop(0, `rgba(${c},${a})`);
+         g.addColorStop(0.3, `rgba(${c},${a * 0.35})`);
+         g.addColorStop(1, `rgba(${c},0)`);
+         ctx.fillStyle = g;
+         ctx.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
+      }
       function draw(t, still) {
          ctx.clearRect(0, 0, w, h);
-         for (const s of stars) {
-            ctx.fillStyle = `rgba(232,244,236,${(0.12 + 0.25 * (s.y < h * 0.2 ? 1 : 0.5)) * (still ? 0.8 : 0.6 + 0.4 * Math.sin(t / 1100 + s.p))})`;
-            ctx.fillRect(s.x, s.y, s.r, s.r);
-         }
          if (!weatherOn) return;
-         // rain, leaning with the wind
-         ctx.lineCap = 'round';
-         for (const d of drops) {
-            ctx.strokeStyle = `rgba(191,227,242,${0.05 + d.z * 0.16})`;
-            ctx.lineWidth = 0.5 + d.z * 0.9;
-            ctx.beginPath();
-            ctx.moveTo(d.x, d.y);
-            ctx.lineTo(d.x + wind * d.len * 0.12, d.y + d.len);
-            ctx.stroke();
-         }
-         for (const sp of splashes) {
-            const k = (t - sp.t0) / 380;
-            ctx.strokeStyle = `rgba(191,227,242,${0.35 * (1 - k)})`;
-            ctx.lineWidth = 0.8;
-            ctx.beginPath();
-            ctx.ellipse(sp.x, sp.y, 2 + k * 9, 0.8 + k * 2.4, 0, 0, Math.PI * 2);
-            ctx.stroke();
-         }
-         // fireflies
          ctx.globalCompositeOperation = 'lighter';
+         for (const s of spores) glowDot(s.x, s.y, s.r, s.c, (0.25 + s.z * 0.5) * (still ? 0.8 : 0.65 + 0.35 * Math.sin(t / 900 + s.p)));
          for (const f of flies) {
             const blink = still ? 0.7 : Math.max(0, Math.sin(t / 700 * f.s + f.p));
-            if (blink < 0.05) continue;
-            const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 9);
-            g.addColorStop(0, `rgba(${f.c},${0.9 * blink})`);
-            g.addColorStop(0.35, `rgba(${f.c},${0.28 * blink})`);
-            g.addColorStop(1, `rgba(${f.c},0)`);
-            ctx.fillStyle = g;
-            ctx.fillRect(f.x - 9, f.y - 9, 18, 18);
+            if (blink > 0.05) glowDot(f.x, f.y, 2.3, f.c, 0.9 * blink);
          }
          ctx.globalCompositeOperation = 'source-over';
-         // a soft flash of distant lightning, twice, like a real one
+         // now and then, lightning far away lights the leaves for a moment
          if (flash) {
             const k = (t - flash) / 900;
             if (k > 1) flash = null;
             else {
-               const a = (k < 0.1 ? 1 - k * 10 : k < 0.2 ? 0 : k < 0.3 ? (k - 0.2) * 10 : 1 - (k - 0.3) / 0.7) * 0.16;
-               ctx.fillStyle = `rgba(214,236,255,${Math.max(0, a)})`;
+               const a = (k < 0.1 ? 1 - k * 10 : k < 0.2 ? 0 : k < 0.3 ? (k - 0.2) * 10 : 1 - (k - 0.3) / 0.7) * 0.1;
+               ctx.fillStyle = `rgba(200,255,230,${Math.max(0, a)})`;
                ctx.fillRect(0, 0, w, h);
             }
          }
       }
       function step(dt, t) {
-         wind += (targetWind - wind) * 0.02;
-         for (const d of drops) {
-            d.y += d.speed * dt;
-            d.x += wind * d.z * dt;
-            if (d.y > d.land) {
-               if (d.land < h && splashes.length < 60) splashes.push({ x: d.x, y: d.land, t0: t });
-               Object.assign(d, drop(false));
-            }
+         drift += (targetDrift - drift) * 0.02;
+         for (const s of spores) {
+            s.y += s.vy * dt;
+            s.x += (Math.sin(t / 1600 + s.p) * 0.25 + drift * s.z) * dt;
+            if (s.y < -20 || s.x < -30 || s.x > w + 30) Object.assign(s, spore(false));
          }
-         splashes = splashes.filter((sp) => t - sp.t0 < 380);
          for (const f of flies) {
             f.vx += (Math.random() - 0.5) * 0.04; f.vy += (Math.random() - 0.5) * 0.04;
             f.vx = Math.max(-0.5, Math.min(0.5, f.vx)); f.vy = Math.max(-0.4, Math.min(0.4, f.vy));
             f.x += f.vx * dt; f.y += f.vy * dt;
             if (f.x < -10) f.x = w + 10; if (f.x > w + 10) f.x = -10;
-            if (f.y < h * 0.2) f.vy += 0.03; if (f.y > h + 10) f.y = h * 0.4;
+            if (f.y < 0) f.vy += 0.05; if (f.y > h + 10) f.y = h * 0.5;
          }
-         if (!nextFlash) nextFlash = t + 9000 + Math.random() * 20000;
-         if (t > nextFlash) { flash = t; nextFlash = t + 22000 + Math.random() * 30000; }
+         if (!nextFlash) nextFlash = t + 15000 + Math.random() * 25000;
+         if (t > nextFlash) { flash = t; nextFlash = t + 30000 + Math.random() * 40000; }
       }
       function loop(t) {
          raf = requestAnimationFrame(loop);
-         if (t - last < 33) return;                               // ~30fps is plenty for weather
+         if (t - last < 33) return;                                 // ~30fps is plenty
          const dt = Math.min(3, (t - last) / 16.7);
          last = t;
          if (weatherOn) step(dt, t);
@@ -122,13 +96,13 @@ window.FX = (() => {
       }
       const start = () => { cancelAnimationFrame(raf); if (reduce()) draw(0, true); else { last = performance.now(); raf = requestAnimationFrame(loop); } };
       window.addEventListener('resize', size);
-      window.addEventListener('pointermove', (e) => { targetWind = ((e.clientX / Math.max(1, w)) - 0.5) * -3.2; }, { passive: true });
+      window.addEventListener('pointermove', (e) => { targetDrift = ((e.clientX / Math.max(1, w)) - 0.5) * 0.6; }, { passive: true });
       document.addEventListener('visibilitychange', () => { if (document.hidden) cancelAnimationFrame(raf); else start(); });
       weatherDraw = () => { if (reduce()) draw(0, true); };
       size();
       start();
    }
-   // FX.weather() says whether it's raining; FX.weather(false) stops the rain and fireflies
+   // FX.weather() says whether the spores are on; FX.weather(false) stills the spores and fireflies
    function weather(on) {
       if (on === undefined) return weatherOn;
       weatherOn = !!on;
@@ -193,8 +167,8 @@ window.FX = (() => {
          parts.push({ kind: 'ring', x, y, color: c, t0: now, life: 420, r0: 4, r1: 26, w: 2, flat: 1 });
       } else {
          parts.push({ kind: 'flash', x, y, color: c, t0: now, life: 220, r: 46 * power });
-         // ripples, like a drop landing on a pond
-         for (let i = 0; i < 3; i++) parts.push({ kind: 'ring', x, y, color: i === 1 ? '#E8FFF4' : c, t0: now + i * 110, life: 760, r0: 3, r1: (58 + i * 24) * power, w: 3 - i * 0.7, flat: 0.62 });
+         // a pulsar: shock rings in the colour you clicked
+         for (let i = 0; i < 3; i++) parts.push({ kind: 'ring', x, y, color: i === 1 ? '#E8FFF4' : c, t0: now + i * 95, life: 680, r0: 3, r1: (60 + i * 26) * power, w: 3 - i * 0.7 });
          const n = 1 + ((Math.random() * 2) | 0) + (power > 1 ? 2 : 0);
          const off = Math.random() * Math.PI * 2;
          for (let i = 0; i < n; i++) parts.push(bolt(x, y, off + (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.6, (70 + Math.random() * 60) * power, c));
