@@ -17,7 +17,7 @@
    const pick = (arr) => arr[(Math.random() * arr.length) | 0];
    const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
    const ROLE_COLOR = FX.ROLE;
-   const LEVEL = { everyday: 'Everyday', handy: 'Handy', deep: 'Deep space' };
+   const LEVEL = { everyday: 'Everyday', handy: 'Handy', deep: 'Deep forest' };
 
    /* ---------------- storage (one viewer's browser only, may be missing) ---------------- */
    const store = {
@@ -297,8 +297,23 @@
    // the colour key: hover or click a role to light up every part with that colour
    const ROLE_ORDER = ['prog', 'sub', 'flag', 'val', 'arg', 'op', 'cmt'];
    const SAMPLE = { prog: 'ls, git, sudo', sub: 'commit, start', flag: '-l, --all', val: '644, "msg"', arg: 'file.txt, origin', op: '| > &&', cmt: '# note' };
-   $('#roles').innerHTML = ROLE_ORDER.map((r) => `<li><button type="button" class="role-chip r-${r}" data-role="${r}" aria-pressed="false"><i class="key-dot"></i><b>${A.ROLES[r].label}</b><code>${esc(SAMPLE[r])}</code><span>${esc(A.ROLES[r].help)}</span></button></li>`).join('');
+   $('#roles').innerHTML = ROLE_ORDER.map((r, i) => `<li style="--i:${i}"><button type="button" class="role-chip r-${r}" data-role="${r}" aria-pressed="false"><i class="key-dot"></i><b>${A.ROLES[r].label}</b><code>${esc(SAMPLE[r])}</code><span>${esc(A.ROLES[r].help)}</span></button></li>`).join('');
    let stickyRole = null;
+   // the flower's centre reads out whichever petal you're on
+   const kfRead = $('#kfRead');
+   let kfShown;
+   function readRole(r) {
+      if (r === kfShown) return;
+      kfShown = r;
+      kfRead.className = 'kf-read' + (r ? ' r-' + r : '');
+      kfRead.innerHTML = r ? `<b>${esc(A.ROLES[r].label)}</b><span>${esc(A.ROLES[r].help)}</span>` : '<b>Pick a petal</b><span>Each colour is one job a part of a command can do.</span>';
+      kfRead.classList.remove('is-swap'); void kfRead.offsetWidth; kfRead.classList.add('is-swap');
+   }
+   readRole(null);
+   $('#roles').addEventListener('pointerover', (e) => { const b = e.target.closest('.role-chip'); if (b) readRole(b.dataset.role); });
+   $('#roles').addEventListener('focusin', (e) => { const b = e.target.closest('.role-chip'); if (b) { readRole(b.dataset.role); lightRole(b.dataset.role); } });
+   $('#roles').addEventListener('pointerleave', () => readRole(stickyRole));
+   $('#roles').addEventListener('focusout', () => { readRole(stickyRole); lightRole(stickyRole); });
    const lightRole = (r) => { if (r) decoder.dataset.hl = r; else delete decoder.dataset.hl; };
    $('#roles').addEventListener('pointerover', (e) => { const b = e.target.closest('.role-chip'); if (b) lightRole(b.dataset.role); });
    $('#roles').addEventListener('pointerleave', () => lightRole(stickyRole));
@@ -308,6 +323,7 @@
       stickyRole = stickyRole === b.dataset.role ? null : b.dataset.role;
       $$('.role-chip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.role === stickyRole)));
       lightRole(stickyRole);
+      readRole(stickyRole || b.dataset.role);
    });
    decode();
 
@@ -318,8 +334,8 @@
       syncing: 'Syncing', helpers: 'Internal helpers', interfaces: 'Interfaces', formats: 'File formats', external: 'Extras', porcelain: 'Main porcelain' };
    const mapLines = (list) => list.map((L) => Object.assign({}, L, { short: MAP_SHORT[L.id] || L.short || L.name }));
    const GALAXIES = [
-      { key: 'sh', title: 'Terminal galaxy', coreLabel: '$ shell', lines: mapLines(LINES.sh), palette: ['#FF7A1A', '#FACC15', '#19E3D0'], coreColor: '#FF7A1A', coreGlow: 'gl-prog', coreFill: 'co-prog' },
-      { key: 'git', title: 'Git galaxy', coreLabel: 'git', lines: mapLines(LINES.git), palette: ['#FACC15', '#2FD27A', '#19E3D0'], coreColor: '#FACC15', coreGlow: 'gl-sub', coreFill: 'co-sub' },
+      { key: 'sh', title: 'Terminal grove', coreLabel: '$ shell', lines: mapLines(LINES.sh), palette: ['#FF7A1A', '#FACC15', '#19E3D0'], coreColor: '#FF7A1A', coreGlow: 'gl-prog', coreFill: 'co-prog' },
+      { key: 'git', title: 'Git grove', coreLabel: 'git', lines: mapLines(LINES.git), palette: ['#FACC15', '#2FD27A', '#19E3D0'], coreColor: '#FACC15', coreGlow: 'gl-sub', coreFill: 'co-sub' },
    ];
    const map = G.build(svg, STOPS, GALAXIES);
    map.nodes.forEach((n, id) => { if (learned.has(id)) n.g.classList.add('is-learned'); });
@@ -384,11 +400,11 @@
       const ex = cmds.find((l) => (' ' + l + ' ').includes(' ' + (st.label || st.name) + ' ')) || cmds[0];
       hud.innerHTML = `
          <div class="hud-top"><span class="const-chip" style="--c:${st.line.nebula}">${esc(st.line.code)} ${esc(st.line.short || st.line.name)}</span><span class="lvl lv-${st.level}">${LEVEL[st.level]}</span>
-         <button type="button" class="icon-btn hud-close" aria-label="Close this star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+         <button type="button" class="icon-btn hud-close" aria-label="Close this command"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
          <h3 class="hud-name">${nameHTML(st)}</h3>
          <p class="hud-desc">${esc(st.desc)}</p>
          <div class="hud-ex"></div>
-         <p class="hud-planet" id="hudPlanet">${st.options.length ? `${st.options.length} option${st.options.length === 1 ? '' : 's'} in orbit. Point at a planet to preview it, click it for the full explanation.` : 'No options to orbit: this one is all about its arguments.'}</p>
+         <p class="hud-planet" id="hudPlanet">${st.options.length ? `${st.options.length} option${st.options.length === 1 ? '' : 's'} around it. Point at one to preview it, tap it for the full explanation.` : 'No options to orbit: this one is all about its arguments.'}</p>
          <div class="hud-actions"><button type="button" class="btn primary fx-big" data-open="${st.id}">Open the full guide</button>
          <button type="button" class="btn ghost" data-learn="${st.id}">${learned.has(st.id) ? 'Learned' : 'Mark learned'}</button></div>`;
       if (ex) hud.querySelector('.hud-ex').appendChild(A.render(ex.slice(2), { key: false, prompt: true }));
@@ -397,7 +413,7 @@
    function hudPlanet(st, o) {
       const p = $('#hudPlanet');
       if (!p) return;
-      if (!o) { p.textContent = `${st.options.length} options in orbit. Point at a planet to preview it, click it for the full explanation.`; return; }
+      if (!o) { p.textContent = `${st.options.length} options around it. Point at one to preview it, tap it for the full explanation.`; return; }
       p.innerHTML = `${flagsHTML(o)} <b>${esc(o.name)}</b>: ${esc(o.d)}`;
    }
    hud.addEventListener('click', (e) => {
@@ -587,7 +603,7 @@
    if (tab !== 'sh' && tab !== 'git') tab = 'sh';
    const guideList = $('#guideList');
    function card(st) {
-      const lit = learned.has(st.id) ? ' is-learned' : '';
+      const lit = (learned.has(st.id) ? ' is-learned' : '') + (current === st && drawer.open ? ' is-current' : '');
       return `<button type="button" class="card${lit}" data-card="${st.id}" style="--c:${ROLE_COLOR[st.role]}">
          <span class="card-name">${nameHTML(st)}</span>
          <span class="card-desc">${esc(st.desc)}</span>
@@ -603,18 +619,30 @@
       paintTabCounts(hits);
       const ok = (s) => (!hits || hits.has(s.id)) && (level === 'all' || (level === 'todo' ? !learned.has(s.id) : s.level === level));
       let shown = 0;
-      const html = LINES[tab].map((L) => {
+      // one branch open at a time, unless you're filtering: then every branch with a match opens
+      const filtering = !!hits || level !== 'all';
+      const want = current && current.galaxy === tab ? current.line.id : openBranch[tab];
+      const html = LINES[tab].map((L, n) => {
          const list = L.stops.filter(ok);
          if (!list.length) return '';
          shown += list.length;
-         return `<section class="group" id="c-${tab}-${slug(L.id)}" style="--c:${L.nebula}">
-            <header class="group-head"><span class="group-code">${esc(L.code)}</span><h3>${esc(L.name)}</h3><p>${esc(L.blurb || '')}</p></header>
-            <div class="cards">${list.map(card).join('')}</div></section>`;
+         const open = filtering || L.id === want || (!want && n === 0);
+         return `<details class="branch" id="c-${tab}-${slug(L.id)}" data-line="${esc(L.id)}" style="--c:${L.nebula}"${filtering ? '' : ' name="branch"'}${open ? ' open' : ''}>
+            <summary class="branch-head"><span class="branch-code">${esc(L.code)}</span><span class="branch-name"><b>${esc(L.short || L.name)}</b><span>${esc(L.blurb || L.name)}</span></span><span class="branch-count">${list.length}</span><svg class="branch-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <div class="cards">${list.map(card).join('')}</div></details>`;
       }).join('');
       guideList.innerHTML = html;
       $('#guideEmpty').hidden = shown > 0;
-      $('#jump').innerHTML = LINES[tab].filter((L) => L.stops.some(ok)).map((L) => `<a href="#c-${tab}-${slug(L.id)}" style="--c:${L.nebula}">${esc(L.short || L.name)}</a>`).join('');
    }
+   const openBranch = { sh: store.get('cg-branch-sh', ''), git: store.get('cg-branch-git', '') };
+   guideList.addEventListener('toggle', (e) => {
+      const d = e.target;
+      if (!d.matches || !d.matches('details.branch') || !d.open || !d.hasAttribute('name')) return;
+      openBranch[tab] = d.dataset.line;
+      store.set('cg-branch-' + tab, d.dataset.line);
+      // keep the opened branch's head in view
+      requestAnimationFrame(() => { const r = d.getBoundingClientRect(), box = guideList.getBoundingClientRect(); if (r.top < box.top || r.top > box.bottom - 80) guideList.scrollTop += r.top - box.top - 6; });
+   }, true);
    $('.tabs[aria-label="Galaxy"]').addEventListener('click', (e) => {
       const b = e.target.closest('[data-tab]');
       if (!b) return;
@@ -628,11 +656,30 @@
       renderGuide();
       $(`#tab-${tab}`).focus();
    });
+   // "Show" is a drop-down menu
+   const levelBtn = $('#levelBtn'), levelList = $('#levelList');
+   const LEVEL_LABEL = { all: 'All', everyday: 'Everyday', handy: 'Handy', deep: 'Deep forest', todo: 'Not learned yet' };
+   function levelMenu(open) {
+      levelList.hidden = !open;
+      levelBtn.setAttribute('aria-expanded', String(open));
+      if (open) (levelList.querySelector('[aria-pressed=true]') || levelList.querySelector('button')).focus();
+   }
+   levelBtn.addEventListener('click', () => levelMenu(levelList.hidden));
+   levelList.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      const items = $$('button', levelList), i = items.indexOf(document.activeElement);
+      items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+   });
+   document.addEventListener('click', (e) => { if (!levelList.hidden && !e.target.closest('.level-menu')) levelMenu(false); });
    $('.levels').addEventListener('click', (e) => {
       const b = e.target.closest('[data-level]');
       if (!b) return;
       level = b.dataset.level;
+      $('#levelLabel').textContent = LEVEL_LABEL[level];
       renderGuide();
+      levelMenu(false);
+      levelBtn.focus();
    });
    const guideFind = $('#guideFind');
    let findTimer = 0;
@@ -646,21 +693,11 @@
          renderGuide();
       }, 120);
    });
-   $('#jump').addEventListener('click', (e) => {
-      const a = e.target.closest('a');
-      if (!a) return;
-      e.preventDefault();
-      const t = document.getElementById(a.getAttribute('href').slice(1));
-      if (t) t.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' });
-   });
    guideList.addEventListener('click', (e) => {
       const c = e.target.closest('[data-card]');
       if (c) openStop(c.dataset.card);
    });
-   const focusSearch = () => {
-      $('#guide').scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth' });
-      setTimeout(() => guideFind.focus({ preventScroll: true }), reduce() ? 0 : 450);
-   };
+   const focusSearch = () => openPalette();
    $('#topSearch').addEventListener('click', focusSearch);
 
    /* ================= 4. the command drawer ================= */
@@ -739,7 +776,7 @@
       drawer.style.setProperty('--c', st.line.nebula);
       drawer.innerHTML = `
          <div class="d-head">
-            <div class="d-crumbs"><span class="const-chip" style="--c:${st.line.nebula}">${esc(st.line.code)} ${esc(st.line.short || st.line.name)}</span><span class="lvl lv-${st.level}">${LEVEL[st.level]}</span><span class="d-gal">${st.galaxy === 'git' ? 'Git galaxy' : 'Terminal galaxy'}</span></div>
+            <div class="d-crumbs"><span class="const-chip" style="--c:${st.line.nebula}">${esc(st.line.code)} ${esc(st.line.short || st.line.name)}</span><span class="lvl lv-${st.level}">${LEVEL[st.level]}</span><span class="d-gal">${st.galaxy === 'git' ? 'Git grove' : 'Terminal grove'}</span></div>
             <button type="button" class="icon-btn d-close" aria-label="Close the guide panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
             <h2 id="dTitle" class="d-name" tabindex="-1">${nameHTML(st)}</h2>
             <p class="d-desc">${esc(st.desc)}</p>
@@ -749,19 +786,29 @@
                <span class="d-nav"><button type="button" class="icon-btn" data-go="${prev.id}" aria-label="Previous: ${esc(prev.typed)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="icon-btn" data-go="${next.id}" aria-label="Next: ${esc(next.typed)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
             </div>
          </div>
+         <div class="d-tabs" role="tablist" aria-label="Command page">
+            <button type="button" role="tab" id="dt-about" data-pane="about" aria-selected="true">Overview</button>
+            <button type="button" role="tab" id="dt-example" data-pane="example" aria-selected="false" tabindex="-1">Example</button>
+            ${st.options.length ? `<button type="button" role="tab" id="dt-options" data-pane="options" aria-selected="false" tabindex="-1">Options <span class="count">${st.options.length}</span></button>` : ''}
+         </div>
          <div class="d-body" id="dBody">
+            <div class="d-pane" data-pane="about" role="tabpanel" aria-labelledby="dt-about">
             <section class="d-sec"><h3>What it does</h3><p>${esc(about)}</p>
                ${st.args ? `<p class="d-args"><span class="r-arg">Arguments:</span> ${esc(st.args)}</p>` : ''}
                ${st.actions ? `<div class="d-actions-list"><h4>Its own actions</h4><p>${Object.keys(st.actions).map((a) => `<code class="r-sub" title="${esc(st.actions[a])}">${esc(a)}</code>`).join(' ')}</p></div>` : ''}
             </section>
             <section class="d-sec d-story"><h3>Real-life use</h3><p>${esc(st.story)}</p></section>
+            ${st.tip ? `<section class="d-sec d-tip"><h3>Pro tip</h3><p>${esc(st.tip)}</p></section>` : ''}
+            <p class="d-more"><button type="button" class="btn small ghost" data-pane-go="example">Read the example</button>${st.options.length ? `<button type="button" class="btn small ghost" data-pane-go="options">See all ${st.options.length} options</button>` : ''}</p>
+            <p class="d-docs"><a href="${esc(st.docs[0])}" target="_blank" rel="noopener">${esc(st.docs[1])}</a></p>
+            </div>
+            <div class="d-pane" data-pane="example" role="tabpanel" aria-labelledby="dt-example" hidden>
             <section class="d-sec"><h3>Read the example</h3><p class="d-help">Hover or tap any coloured part. Its explanation lights up in the same colour. Click a command or option to jump to its page.</p><div class="d-ex"></div></section>
-            ${st.options.length ? `<section class="d-sec"><div class="opt-top"><h3>Options <span class="count">${st.options.length}</span></h3>
+            </div>
+            ${st.options.length ? `<div class="d-pane" data-pane="options" role="tabpanel" aria-labelledby="dt-options" hidden><section class="d-sec"><div class="opt-top"><h3>Options <span class="count">${st.options.length}</span></h3>
                <button type="button" class="btn ghost small opt-all" aria-pressed="${optsOpen}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8l5 5 5-5M7 14l5 5 5-5"/></svg><span>${optsOpen ? 'Collapse all' : 'Expand all'}</span></button>
                ${st.options.length > 6 ? '<input type="search" class="opt-find" placeholder="Filter options" aria-label="Filter this command\'s options" spellcheck="false">' : ''}</div>
-               <p class="d-help">Open any option for its deep dive: what it really does, when to use it, a decoded example and a real use.</p><div class="opts"></div></section>` : ''}
-            ${st.tip ? `<section class="d-sec d-tip"><h3>Pro tip</h3><p>${esc(st.tip)}</p></section>` : ''}
-            <p class="d-docs"><a href="${esc(st.docs[0])}" target="_blank" rel="noopener">${esc(st.docs[1])}</a></p>
+               <p class="d-help">Open any option for its deep dive: what it really does, when to use it, a decoded example and a real use.</p><div class="opts"></div></section></div>` : ''}
          </div>`;
       if (st.actions) {
          const box = drawer.querySelector('.d-actions-list');
@@ -769,6 +816,7 @@
          box.querySelector('p').remove();
       }
       drawer.querySelector('.d-ex').appendChild(exampleBlock(st.example));
+      showPane(paneFor(st));
       const opts = drawer.querySelector('.opts');
       if (opts) st.options.forEach((o, i) => opts.appendChild(optionCard(st, o, i, optsOpen)));
       const of = drawer.querySelector('.opt-find');
@@ -784,20 +832,37 @@
       });
    }
 
+   // which tab of the command page to show: you stay on the tab you were reading
+   let pane = 'about';
+   const paneFor = (st) => (pane === 'options' && !st.options.length ? 'about' : pane);
+   function showPane(name, { remember = false } = {}) {
+      $$('.d-tabs [role=tab]', drawer).forEach((t) => { const on = t.dataset.pane === name; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
+      $$('.d-pane', drawer).forEach((p) => { p.hidden = p.dataset.pane !== name; });
+      if (remember) pane = name;
+      const body = $('#dBody');
+      if (body) body.scrollTop = 0;
+   }
+   function paintCurrent() { $$('.card.is-current', guideList).forEach((c) => c.classList.remove('is-current')); if (current && drawer.open) { const c = guideList.querySelector(`[data-card="${current.id}"]`); if (c) c.classList.add('is-current'); } }
    function openStop(id, { opt = null, focus = true } = {}) {
       const st = BY_ID.get(id);
       if (!st) return;
       current = st;
+      remember(st.id);
+      if (opt != null) pane = 'options';
       renderDrawer(st);
-      if (!drawer.open) keepPlace(() => { drawer.show(); document.body.classList.add('has-drawer'); });
+      if (!drawer.open) { drawer.show(); document.body.classList.add('has-drawer'); }
       try { history.replaceState(null, '', '#' + st.id); } catch (e) { /* sandboxed */ }
+      // the field guide follows along: right tree, right branch, this command highlighted
+      if (tab !== st.galaxy || openBranch[tab] !== st.line.id) { tab = st.galaxy; openBranch[tab] = st.line.id; renderGuide(); }
+      paintCurrent();
       const body = $('#dBody');
       if (opt != null) {
          const c = drawer.querySelector(`.opt[data-opt="${opt}"]`);
          if (c) {
             setOptOpen(c, true);
             requestAnimationFrame(() => {
-               c.scrollIntoView({ block: 'start', behavior: reduce() ? 'auto' : 'smooth' });
+               const b = $('#dBody');
+               b.scrollTo({ top: c.offsetTop - b.offsetTop - 12, behavior: reduce() ? 'auto' : 'smooth' });
                c.classList.add('is-flash');
                setTimeout(() => c.classList.remove('is-flash'), 1600);
                setTimeout(() => { const r = c.getBoundingClientRect(); FX.burst(r.left + 40, r.top + 24, ROLE_COLOR[st.options[opt].role]); }, reduce() ? 0 : 380);
@@ -807,24 +872,15 @@
       if (focus) $('#dTitle').focus({ preventScroll: true });
       if (map.nodes.has(id) && selected !== id) selectStar(id, { fly: isMapVisible() });
    }
-   // the page narrows when the drawer docks: keep whatever you were looking at in place
-   function keepPlace(change) {
-      const wrap = $('#mapWrap');
-      const anchor = isMapVisible() ? wrap : ($$('.card:focus, .card:hover')[0] || [...document.querySelectorAll('.group, .hero, .sec-head')].find((x) => x.getBoundingClientRect().bottom > 80));
-      const before = anchor ? anchor.getBoundingClientRect().top : 0;
-      change();
-      if (anchor) {
-         const diff = anchor.getBoundingClientRect().top - before;
-         if (Math.abs(diff) > 1) window.scrollTo({ top: window.scrollY + diff, behavior: 'instant' });
-      }
-   }
    function closeDrawer() {
       if (!drawer.open) return;
-      keepPlace(() => { drawer.close(); document.body.classList.remove('has-drawer'); });
+      drawer.close();
+      document.body.classList.remove('has-drawer');
       A.hideTip();
-      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* sandboxed */ }
+      paintCurrent();
+      try { history.replaceState(null, '', '#' + view); } catch (e) { /* sandboxed */ }
    }
-   const isMapVisible = () => { const r = $('#mapWrap').getBoundingClientRect(); return r.bottom > 80 && r.top < window.innerHeight - 80; };
+   const isMapVisible = () => view === 'map';
 
    drawer.addEventListener('click', (e) => {
       if (e.target.closest('.d-close')) { closeDrawer(); return; }
@@ -850,9 +906,20 @@
       }
       const show = e.target.closest('[data-show]');
       if (show) {
-         $('#map').scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth' });
-         setTimeout(() => selectStar(show.dataset.show), reduce() ? 0 : 420);
+         setView('map', { from: show });
+         setTimeout(() => selectStar(show.dataset.show), reduce() ? 0 : 380);
+         return;
       }
+      const tabBtn = e.target.closest('.d-tabs [role=tab], [data-pane-go]');
+      if (tabBtn) showPane(tabBtn.dataset.pane || tabBtn.dataset.paneGo, { remember: true });
+   });
+   drawer.addEventListener('keydown', (e) => {
+      const t = e.target.closest('.d-tabs [role=tab]');
+      if (!t || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+      const tabs = $$('.d-tabs [role=tab]', drawer), i = tabs.indexOf(t);
+      const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+      showPane(next.dataset.pane, { remember: true });
+      next.focus();
    });
    drawer.addEventListener('cancel', (e) => { e.preventDefault(); closeDrawer(); });
 
@@ -998,10 +1065,226 @@
    play.addEventListener('click', (e) => { if (e.target === play) play.close(); });
    play.addEventListener('close', () => A.hideTip());
 
+   /* ================= the three views: one screen, no page scroll ================= */
+   const VIEWS = ['decode', 'map', 'guide'];
+   const VIEW_COLOR = { decode: 'var(--prog)', map: 'var(--sub)', guide: 'var(--flag)' };
+   let view = 'decode';
+   const wideGuide = () => window.matchMedia('(min-width: 900px)').matches;
+   const viewTabs = $$('.views [role=tab]');
+   const glow = $('.views-glow');
+   function paintGlow() {
+      const t = viewTabs.find((x) => x.dataset.view === view);
+      if (!t || !t.offsetWidth) return;
+      glow.style.setProperty('--gx', t.offsetLeft + 'px');
+      glow.style.setProperty('--gw', t.offsetWidth + 'px');
+   }
+   function setView(name, { from = null, quiet = false } = {}) {
+      if (!VIEWS.includes(name)) return;
+      const changed = name !== view;
+      view = name;
+      document.body.classList.remove('view-decode', 'view-map', 'view-guide');
+      document.body.classList.add('view-' + name);
+      const stage = $('#stage').getBoundingClientRect();
+      VIEWS.forEach((v) => {
+         const el = document.getElementById(v);
+         const on = v === name;
+         el.classList.toggle('is-active', on);
+         el.inert = !on;
+         if (on && changed && !quiet && !reduce()) {
+            // the new view ripples out from whatever you tapped
+            const r = from ? from.getBoundingClientRect() : null;
+            const x = r ? r.left + r.width / 2 - stage.left : stage.width / 2;
+            const y = r ? Math.min(stage.height, Math.max(0, r.top + r.height / 2 - stage.top)) : 0;
+            el.style.setProperty('--rx', x + 'px');
+            el.style.setProperty('--ry', y + 'px');
+            el.style.setProperty('--rr', Math.ceil(Math.hypot(Math.max(x, stage.width - x), Math.max(y, stage.height - y))) + 'px');
+            el.classList.remove('is-entering');
+            void el.offsetWidth;
+            el.classList.add('is-entering');
+         }
+      });
+      viewTabs.forEach((t) => { const on = t.dataset.view === name; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
+      $$('.tabbar [data-view-link]').forEach((b) => { if (b.dataset.viewLink === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+      glow.style.setProperty('--gc', VIEW_COLOR[name]);
+      paintGlow();
+      A.hideTip();
+      starTip.hidden = true;
+      store.set('cg-view', name);
+      // quiet changes come from the address itself (or start-up), so they leave it alone
+      if (!drawer.open && !quiet) { try { history.replaceState(null, '', '#' + name); } catch (e) { /* sandboxed */ } }
+   }
+   VIEWS.forEach((v) => document.getElementById(v).addEventListener('animationend', (e) => { if (e.target.classList.contains('view')) e.target.classList.remove('is-entering'); }));
+   $('.views').addEventListener('click', (e) => { const t = e.target.closest('[data-view]'); if (t) setView(t.dataset.view, { from: t }); });
+   $('.views').addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const i = VIEWS.indexOf(view);
+      const next = VIEWS[(i + (e.key === 'ArrowRight' ? 1 : -1) + VIEWS.length) % VIEWS.length];
+      const t = viewTabs.find((x) => x.dataset.view === next);
+      setView(next, { from: t });
+      t.focus();
+   });
+   document.addEventListener('click', (e) => {
+      const l = e.target.closest('[data-view-link]');
+      if (!l) return;
+      e.preventDefault();
+      setView(l.dataset.viewLink, { from: l });
+      if (l.classList.contains('skip')) guideFind.focus();
+   });
+   window.addEventListener('resize', paintGlow);
+   if (document.fonts && document.fonts.ready) document.fonts.ready.then(paintGlow);
+
+   /* ================= search everything: the command palette ================= */
+   const palette = $('#palette'), palInput = $('#palInput'), palList = $('#palList');
+   let palItems = [], palAt = 0;
+   const recent = String(store.get('cg-recent', '') || '').split(',').filter((id) => BY_ID.has(id));
+   function remember(id) {
+      const i = recent.indexOf(id);
+      if (i >= 0) recent.splice(i, 1);
+      recent.unshift(id);
+      recent.length = Math.min(recent.length, 6);
+      store.set('cg-recent', recent.join(','));
+   }
+   // options: "-r", "--force", "recursive", or a command with an option: "tar -x"
+   function matchOptions(q) {
+      let ql = q.toLowerCase().trim(), only = null;
+      const m = ql.match(/^(\S+)\s+(-\S*)$/);
+      if (m) { only = m[1]; ql = m[2]; }
+      const out = [];
+      STOPS.forEach((st) => {
+         if (only && st.name.toLowerCase() !== only && String(st.typed).toLowerCase() !== only && !String(st.typed).toLowerCase().endsWith(' ' + only)) return;
+         st.options.forEach((o, i) => {
+            const flags = String(o.flag).toLowerCase().split(/,\s*/);
+            let sc = 0;
+            if (flags.includes(ql)) sc = 100;
+            else if (ql.startsWith('-') && flags.some((f) => f.startsWith(ql))) sc = 60;
+            else if (ql.length > 2 && String(o.name || '').toLowerCase().includes(ql)) sc = 30;
+            else if (ql.length > 3 && String(o.d || '').toLowerCase().includes(ql)) sc = 12;
+            if (sc) out.push({ st, opt: i, sc: sc + (st.level === 'everyday' ? 4 : st.level === 'handy' ? 2 : 0) });
+         });
+      });
+      return out.sort((a, b) => b.sc - a.sc);
+   }
+   function palRow({ st, opt }, i) {
+      const o = opt != null ? st.options[opt] : null;
+      const c = o ? (ROLE_COLOR[o.role] || ROLE_COLOR.flag) : ROLE_COLOR[st.role];
+      return `<li role="option" id="pal-${i}" data-i="${i}" aria-selected="false" style="--c:${c}">
+         <span class="pal-ico" aria-hidden="true">${o ? '-' : (st.galaxy === 'git' ? 'git' : '$')}</span>
+         <span class="pal-name">${o ? `${esc(firstFlag(o.flag))} <span class="pal-in">${esc(st.typed)}</span>` : nameHTML(st)}</span>
+         <span class="pal-kind">${o ? 'Option' : (st.galaxy === 'git' ? 'Git' : 'Terminal')}</span>
+         <span class="pal-desc">${esc(o ? (o.name || o.d) : st.desc)}</span></li>`;
+   }
+   function palRender() {
+      const q = palInput.value.trim();
+      const groups = [];
+      if (!q) {
+         if (recent.length) groups.push(['Recently opened', recent.map((id) => ({ st: BY_ID.get(id) }))]);
+         groups.push(['Everyday commands', STOPS.filter((st) => st.level === 'everyday' && !recent.includes(st.id)).slice(0, 8).map((st) => ({ st }))]);
+      } else {
+         const cmds = q.includes(' -') ? [] : matchStops(q).slice(0, 8).map((st) => ({ st }));
+         const opts = matchOptions(q).slice(0, 8);
+         if (cmds.length) groups.push(['Commands', cmds]);
+         if (opts.length) groups.push(['Options', opts]);
+      }
+      palItems = groups.flatMap(([, list]) => list);
+      palAt = 0;
+      let n = 0;
+      palList.innerHTML = groups.length
+         ? groups.map(([h, list]) => `<li class="pal-head" role="presentation">${esc(h)}</li>${list.map((it) => palRow(it, n++)).join('')}`).join('')
+         : `<li class="pal-none" role="presentation">Nothing matches "${esc(q)}". Try a shorter word, an option like -r, or the job you want to do, like "undo".</li>`;
+      palMark();
+   }
+   function palMark(scroll = true) {
+      $$('[role=option]', palList).forEach((li) => li.setAttribute('aria-selected', String(+li.dataset.i === palAt)));
+      const cur = document.getElementById('pal-' + palAt);
+      if (cur) { palInput.setAttribute('aria-activedescendant', cur.id); if (scroll) cur.scrollIntoView({ block: 'nearest' }); }
+      else palInput.removeAttribute('aria-activedescendant');
+   }
+   function palGo(i) {
+      const it = palItems[i];
+      if (!it) return;
+      palette.close();
+      if (view === 'decode' && wideGuide()) setView('guide', { quiet: true });
+      openStop(it.st.id, { opt: it.opt != null ? it.opt : null });
+   }
+   function openPalette() {
+      seedMenu(false);
+      if (play.open) return;
+      if (palette.open) { palInput.select(); return; }
+      palInput.value = '';
+      palRender();
+      palette.showModal();
+      palInput.focus();
+   }
+   palInput.addEventListener('input', palRender);
+   palInput.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+         e.preventDefault();
+         if (!palItems.length) return;
+         palAt = (palAt + (e.key === 'ArrowDown' ? 1 : -1) + palItems.length) % palItems.length;
+         palMark();
+      } else if (e.key === 'Enter') { e.preventDefault(); palGo(palAt); }
+      else if (e.key === 'Escape') { e.preventDefault(); palette.close(); }   // a search box would only clear itself
+   });
+   palList.addEventListener('click', (e) => { const li = e.target.closest('[role=option]'); if (li) palGo(+li.dataset.i); });
+   palList.addEventListener('pointermove', (e) => { const li = e.target.closest('[role=option]'); if (li && +li.dataset.i !== palAt) { palAt = +li.dataset.i; palMark(false); } });
+   palette.addEventListener('click', (e) => { if (e.target === palette) palette.close(); });
+
+   /* ================= the seed: a radial quick menu ================= */
+   const seed = $('#seed'), seedBtn = $('#seedBtn');
+   const shade = document.createElement('div');
+   shade.className = 'seed-shade';
+   document.body.insertBefore(shade, seed);
+   function seedMenu(open) {
+      if (open === seed.classList.contains('is-open')) return;
+      seed.classList.toggle('is-open', open);
+      shade.classList.toggle('is-on', open);
+      seedBtn.setAttribute('aria-expanded', String(open));
+      if (open) setTimeout(() => $('#seedMenu button').focus({ preventScroll: true }), reduce() ? 0 : 160);
+   }
+   seedBtn.addEventListener('click', () => seedMenu(!seed.classList.contains('is-open')));
+   shade.addEventListener('click', () => seedMenu(false));
+   $('#seedMenu').addEventListener('keydown', (e) => {
+      if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      e.preventDefault();
+      const items = $$('#seedMenu button'), i = items.indexOf(document.activeElement);
+      const step = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 1 : -1;
+      items[(i + step + items.length) % items.length].focus();
+   });
+   $('#seedMenu').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.act !== 'weather') seedMenu(false); });
+   function paintWeather() {
+      const b = $('[data-act=weather]');
+      const on = FX.weather();
+      b.setAttribute('aria-pressed', String(on));
+      b.querySelector('span').textContent = on ? 'Rain: on' : 'Rain: off';
+   }
+   // quick actions, used by the seed and by the "Surprise me" buttons
+   document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      const act = b.dataset.act;
+      if (act === 'random') {
+         const st = pick(STOPS.filter((x) => x !== current));
+         if (view === 'decode' && wideGuide()) setView('guide', { from: b });
+         openStop(st.id);
+      } else if (act === 'search') openPalette();
+      else if (act === 'tree-sh' || act === 'tree-git') {
+         const k = act.slice(5);
+         if (view === 'map') { clearStar(); flyGalaxy(k); }
+         else { tab = k; store.set('cg-tab', tab); renderGuide(); setView('guide', { from: b }); }
+      } else if (act === 'weather') {
+         FX.weather(!FX.weather());
+         store.set('cg-rain', FX.weather() ? '1' : '0');
+         paintWeather();
+      }
+   });
+
    /* ================= keyboard and links ================= */
    document.addEventListener('keydown', (e) => {
       const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
+      if (e.key === 'Escape' && seed.classList.contains('is-open')) { seedMenu(false); seedBtn.focus(); return; }
+      if (e.key === 'Escape' && !levelList.hidden) { levelMenu(false); levelBtn.focus(); return; }
       if (e.key === 'Escape' && !pcard.hidden && !play.open) { hidePcard(); return; }
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K') && !play.open) { e.preventDefault(); openPalette(); return; }
       if (e.key === 'Escape' && drawer.open && !play.open) { closeDrawer(); return; }
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === '/') { e.preventDefault(); focusSearch(); }
@@ -1013,15 +1296,19 @@
    });
    function route() {
       const h = decodeURIComponent(location.hash.slice(1));
-      if (BY_ID.has(h)) { openStop(h, { focus: false }); return; }
+      if (BY_ID.has(h)) { if (view === 'decode') setView(wideGuide() ? 'guide' : view, { quiet: true }); openStop(h, { focus: false }); return; }
+      if (VIEWS.includes(h)) { setView(h, { quiet: true }); return; }
       if (h === 'play') openPlay('decode');
    }
    window.addEventListener('hashchange', route);
 
    paintLearned();
    renderGuide();
-   route();
    FX.init();
+   FX.weather(store.get('cg-rain', '1') !== '0');
+   paintWeather();
+   setView(VIEWS.includes(store.get('cg-view', 'decode')) ? store.get('cg-view', 'decode') : 'decode', { quiet: true });
+   route();
    // small stat line for the hero
    const stat = document.createElement('p');
    stat.className = 'hero-stat';

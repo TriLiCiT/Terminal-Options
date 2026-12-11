@@ -181,7 +181,7 @@ window.Galaxy = (() => {
             pts.forEach(({ s, x, y }) => {
                const R0 = R_STAR[s.level];
                const role = s.role;
-               const g = el('g', { class: `star lv-${s.level} r-${role}`, 'data-id': s.id, 'data-key': key }, L.stars);
+               const g = el('g', { class: `star lv-${s.level} r-${role}`, 'data-id': s.id, 'data-key': key, style: `--fd:${(Math.random() * 4.5).toFixed(2)}` }, L.stars);
                g.style.setProperty('--c', ROLE_COLOR[role]);
                g.style.setProperty('--tw', `${((x * 7 + y * 3) % 50) / 10}s`);
                el('circle', { class: 'glow', cx: f(x), cy: f(y), r: f(R0 * 3.4), fill: `url(#gl-${role})` }, g);

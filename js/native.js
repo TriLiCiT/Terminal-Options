@@ -1,6 +1,7 @@
 /* Command Galaxy: Android app only.
  * In the Android app (built with Capacitor), the phone's Back button first closes whatever is open
- * (the Play window, an option card on the map, the command drawer), then steps back, then leaves the app.
+ * (the Play window, the search, a menu, an option card on the map, the command page), then steps back,
+ * then leaves the app.
  * On the website this file does nothing: window.Capacitor only exists inside the app. */
 (function () {
    'use strict';
@@ -14,10 +15,13 @@
 
    App.addListener('backButton', ({ canGoBack }) => {
       const play = document.getElementById('play');
+      const palette = document.getElementById('palette');
       const pcard = document.querySelector('.pcard');
       const drawer = document.getElementById('drawer');
+      const menus = document.querySelector('.seed.is-open, .menu-list:not([hidden])');
       if (play && play.open) { play.close(); return; }
-      if ((pcard && !pcard.hidden) || (drawer && drawer.open)) { escape(); return; }
+      if (palette && palette.open) { palette.close(); return; }
+      if (menus || (pcard && !pcard.hidden) || (drawer && drawer.open)) { escape(); return; }
       if (canGoBack) { history.back(); return; }
       App.minimizeApp();   // keeps your place, like the Home button
    });
