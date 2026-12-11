@@ -77,12 +77,52 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/command-galaxy.keystore"
-            echo "file=$RUNNER_TEMP/command-galaxy.keystore" >> "$GITHUB_OUTPUT"
+            ks="$RUNNER_TEMP/command-galaxy.keystore"
+            # forgive pasting damage: line breaks, spaces, and certutil's -----BEGIN/END----- lines
+            if ! printf '%s\n' "$KEYSTORE_BASE64" | sed '/^-----/d' | tr -d ' \r\n\t' | base64 -d > "$ks" 2>/dev/null; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 isn't valid base64. Set it again (README: Android app, If the signing key won't open)."
+              exit 1
+            fi
+            magic=$(head -c 4 "$ks" | od -An -tx1 | tr -d ' \n')
+            case "$magic" in
+              30*|feedfeed) ;;
+              *) echo "::error::ANDROID_KEYSTORE_BASE64 decodes to something that isn't a keystore. Set it again from command-galaxy.keystore."; exit 1 ;;
+            esac
+            echo "file=$ks" >> "$GITHUB_OUTPUT"
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::No ANDROID_KEYSTORE_BASE64 secret, so this is a debug build. See README: Android app."
+          fi
+
+      - name: Check the signing key opens
+        if: steps.key.outputs.signed == 'true'
+        env:
+          KS: ${{ steps.key.outputs.file }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'commandgalaxy' }}
+        run: |
+          # the same clean-up build.gradle does: a pasted newline isn't part of a password
+          KSPW=$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '\r\n'); export KSPW
+          help="README: Android app, If the signing key won't open"
+          if [ -z "$KSPW" ]; then echo "::error::ANDROID_KEYSTORE_PASSWORD is missing or empty. $help"; exit 1; fi
+          case "$KSPW" in " "*|*" ") echo "::warning::ANDROID_KEYSTORE_PASSWORD starts or ends with a space. If that isn't part of your password, set the secret again." ;; esac
+          if keytool -list -keystore "$KS" -storepass:env KSPW > "$RUNNER_TEMP/ks-list.txt" 2>&1; then
+            keys=$(grep 'PrivateKeyEntry' "$RUNNER_TEMP/ks-list.txt" | cut -d, -f1 | paste -sd ' ' -)
+            echo "Signing key opened. Keys inside: ${keys:-none}"
+            if ! keytool -list -keystore "$KS" -storepass:env KSPW -alias "$ALIAS" > /dev/null 2>&1; then
+              echo "::error::The keystore opens, but has no key named '$ALIAS' (it has: ${keys:-none}). Add a secret ANDROID_KEY_ALIAS with the right name. $help"
+              exit 1
+            fi
+          else
+            if openssl asn1parse -inform DER -in "$KS" 2>/dev/null | grep -q -E 'PBMAC1|1\.2\.840\.113549\.1\.5\.14'; then
+              echo "::error::This keystore uses PBMAC1, a format only newer Java can read; Java 21 here can't. $help"
+            elif openssl pkcs12 -in "$KS" -info -noout -passin env:KSPW > /dev/null 2>&1; then
+              echo "::error::The password is right, but Java 21 can't read this keystore's format. $help"
+            else
+              echo "::error::ANDROID_KEYSTORE_PASSWORD doesn't open the keystore in ANDROID_KEYSTORE_BASE64: the password is different, or the two secrets come from different keystores. $help"
+            fi
+            exit 1
           fi
 
       - name: Build the APK

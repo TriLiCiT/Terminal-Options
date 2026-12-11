@@ -137,6 +137,21 @@ Then open **Actions > Android app > Run workflow**, or push anything. Uninstall 
 
 **If an update won't install** ("App not installed" or "conflicts with an existing package"), the new build was signed with a different key than the one on your phone. Uninstall the app and install the new APK.
 
+**If the signing key won't open**, the build's "Check the signing key opens" step fails and says which part is wrong.
+
+1. Check the key and password on your computer: `keytool -list -keystore ~/command-galaxy.keystore`, then type the password. If it lists `commandgalaxy, ..., PrivateKeyEntry`, both are fine.
+2. Set both secrets again from that same file, straight from the terminal (nothing to copy and paste):
+
+   ```bash
+   base64 -w0 ~/command-galaxy.keystore | gh secret set ANDROID_KEYSTORE_BASE64 -R TriLiCiT/Terminal-Options
+   gh secret set ANDROID_KEYSTORE_PASSWORD -R TriLiCiT/Terminal-Options
+   gh workflow run android.yml -R TriLiCiT/Terminal-Options
+   ```
+
+3. If `keytool -list` rejects the password on your own computer too, the password is lost. Make a new key (the steps above), set both secrets, and uninstall the app once.
+
+If the message says the key uses PBMAC1 (a format only newer Java can read), make the key again with `-J-Dkeystore.pkcs12.macAlgorithm=HmacPBESHA256` added to the `keytool -genkeypair` command.
+
 **Build it on your own computer** (optional; needs Node.js 24, JDK 21 and the Android SDK, or Android Studio):
 
 ```bash

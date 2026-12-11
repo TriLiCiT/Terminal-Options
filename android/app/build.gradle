@@ -39,9 +39,10 @@ android {
         if (cgKeystore) {
             release {
                 storeFile file(cgKeystore)
-                storePassword System.getenv('CG_KEYSTORE_PASSWORD')
+                // a newline pasted into a GitHub secret isn't part of the password
+                storePassword System.getenv('CG_KEYSTORE_PASSWORD')?.replaceAll(/[\r\n]/, '')
                 keyAlias System.getenv('CG_KEY_ALIAS')
-                keyPassword System.getenv('CG_KEY_PASSWORD')
+                keyPassword System.getenv('CG_KEY_PASSWORD')?.replaceAll(/[\r\n]/, '')
             }
         }
     }
