@@ -359,9 +359,22 @@
       if (r === kfShown) return;
       kfShown = r;
       kfRead.className = 'kf-read' + (r ? ' r-' + r : '');
-      kfRead.innerHTML = r ? `<b>${esc(A.ROLES[r].label)}</b><span>${esc(A.ROLES[r].help)}</span>` : '<b>Pick a petal</b><span>Each colour is one job a part of a command can do.</span>';
+      const pick = kf.classList.contains('is-strip') ? 'Pick a colour' : 'Pick a petal';
+      kfRead.innerHTML = r ? `<b>${esc(A.ROLES[r].label)}</b><code>${esc(SAMPLE[r])}</code><span>${esc(A.ROLES[r].help)}</span>` : `<b>${pick}</b><span>Each colour is one job a part of a command can do.</span>`;
       kfRead.classList.remove('is-swap'); void kfRead.offsetWidth; kfRead.classList.add('is-swap');
    }
+   // stacked under the decoder (narrow screens, or with a command page docked beside it)
+   // the flower folds into a slim strip of seven glowing pills and a read-out line
+   const kf = $('.keyflower'), kfNarrow = matchMedia('(max-width: 1099px)');
+   function kfMode() {
+      const strip = kfNarrow.matches || document.body.classList.contains('has-drawer');
+      if (strip === kf.classList.contains('is-strip')) return;
+      kf.classList.toggle('is-strip', strip);
+      kfShown = undefined;
+      readRole(stickyRole);
+   }
+   kfNarrow.addEventListener('change', kfMode);
+   kfMode();
    readRole(null);
    $('#roles').addEventListener('pointerover', (e) => { const b = e.target.closest('.role-chip'); if (b) readRole(b.dataset.role); });
    $('#roles').addEventListener('focusin', (e) => { const b = e.target.closest('.role-chip'); if (b) { readRole(b.dataset.role); lightRole(b.dataset.role); } });
@@ -873,7 +886,7 @@
       current = st;
       remember(st.id);
       renderDrawer(st);
-      if (!drawer.open) keepPlace(() => { drawer.show(); document.body.classList.add('has-drawer'); });
+      if (!drawer.open) keepPlace(() => { drawer.show(); document.body.classList.add('has-drawer'); kfMode(); });
       try { history.replaceState(null, '', '#' + st.id); } catch (e) { /* sandboxed */ }
       const body = $('#dBody');
       if (opt != null) {
@@ -904,7 +917,7 @@
    }
    function closeDrawer() {
       if (!drawer.open) return;
-      keepPlace(() => { drawer.close(); document.body.classList.remove('has-drawer'); });
+      keepPlace(() => { drawer.close(); document.body.classList.remove('has-drawer'); kfMode(); });
       A.hideTip();
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* sandboxed */ }
    }
