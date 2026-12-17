@@ -1,14 +1,14 @@
 /*
- * Command Galaxy: the app
+ * Spell Forge (Command Galaxy): the app
  * ----------------------------------------------------------------------
- * Wires everything together: the decoder, the star map, the guide, the command drawer
- * and the games. No inline scripts or handlers anywhere, so it runs under a strict
+ * Wires everything together: the featured card, the anvil (decoder) and its runes, the
+ * collection binder of spell cards, each card's spellbook page (the drawer) and the games. No inline scripts or handlers anywhere, so it runs under a strict
  * Content-Security-Policy (script-src 'self'), like the one trilicit.live sends.
  */
 (() => {
    'use strict';
 
-   const A = window.Anatomy, G = window.Galaxy, FX = window.FX;
+   const A = window.Anatomy, C = window.Cards, FX = window.FX;
    const $ = (s, r = document) => r.querySelector(s);
    const $$ = (s, r = document) => [...r.querySelectorAll(s)];
    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,7 +17,7 @@
    const pick = (arr) => arr[(Math.random() * arr.length) | 0];
    const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
    const ROLE_COLOR = FX.ROLE;
-   const LEVEL = { everyday: 'Everyday', handy: 'Handy', deep: 'Deep jungle' };
+   const LEVEL = { everyday: 'Common', handy: 'Rare', deep: 'Legendary' };
 
    /* ---------------- storage (one viewer's browser only, may be missing) ---------------- */
    const store = {
@@ -117,9 +117,14 @@
       store.set('cg-learned', [...learned]);
       paintLearned();
       $$(`[data-card="${id}"]`).forEach((c) => c.classList.toggle('is-learned', on));
-      const n = map && map.nodes.get(id);
-      if (n) n.g.classList.toggle('is-learned', on);
-      if (on && from) { const r = from.getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height / 2, '#2FD27A', 1.8); }
+      $$(`[data-learn="${id}"]`).forEach((b) => {
+         b.classList.toggle('is-on', on);
+         b.setAttribute('aria-pressed', String(on));
+         const t = b.querySelector('span');
+         if (t) t.textContent = on ? 'Forged' : (b.closest('.scard') ? 'Forge it' : 'Mark as forged');
+      });
+      // forging a card: a hammer strike of white-hot sparks
+      if (on && from) { const r = from.getBoundingClientRect(); FX.strike(r.left + r.width / 2, r.top + r.height / 2, '#FFC43D', 1.6); }
       return on;
    }
 
@@ -288,6 +293,14 @@
    let decodeTimer = 0;
    dIn.addEventListener('input', () => { clearTimeout(decodeTimer); decodeTimer = setTimeout(decode, 140); });
    $('#decoderClear').addEventListener('click', () => { dIn.value = ''; decode(); dIn.focus(); });
+   // Enter (or picking an example) brings the hammer down: sparks fly off the struck line
+   function strikeAnvil() {
+      const line = $('.anat-line', dOut);
+      if (!line) return;
+      const r = line.getBoundingClientRect();
+      FX.strike(r.left + Math.min(r.width, 520) * 0.5, r.top + r.height * 0.55, '#FF7A1A', 1.3);
+   }
+   dIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(decodeTimer); decode(); strikeAnvil(); } });
    // each example is shown already split into colours
    const tint = (line) => A.analyze(line).map((t) => (t.role === 'sp' ? esc(t.text) : `<span class="r-${t.role}">${esc(t.text)}</span>`)).join('');
    $('#exMenu').innerHTML = PRESETS.map(([what, line], i) => `<button type="button" role="menuitem" class="drop-item ex-item" data-line="${esc(line)}" style="--i:${i}"><span class="ex-what">${esc(what)}</span><code class="ex-line">${tint(line)}</code></button>`).join('');
@@ -298,6 +311,7 @@
       decode();
       dropOpen($('#exPop'), false);
       dIn.focus({ preventScroll: true });
+      strikeAnvil();
    });
 
    /* ---------- drop-down menus: Examples, Show and Families ---------- */
@@ -350,31 +364,23 @@
    // the colour key: hover or click a role to light up every part with that colour
    const ROLE_ORDER = ['prog', 'sub', 'flag', 'val', 'arg', 'op', 'cmt'];
    const SAMPLE = { prog: 'ls, git, sudo', sub: 'commit, start', flag: '-l, --all', val: '644, "msg"', arg: 'file.txt, origin', op: '| > &&', cmt: '# note' };
-   $('#roles').innerHTML = ROLE_ORDER.map((r, i) => `<li style="--i:${i}"><button type="button" class="role-chip r-${r}" data-role="${r}" aria-pressed="false"><i class="key-dot"></i><b>${A.ROLES[r].label}</b><code>${esc(SAMPLE[r])}</code><span>${esc(A.ROLES[r].help)}</span></button></li>`).join('');
+   // seven runes, carved into the anvil: one per job a part of a command can do
+   const RUNE = {
+      prog: 'M8 3v18M8 8.5l8-4.5M8 14l8-4.5', sub: 'M12 3v18M12 10 6 4M12 10l6-6', flag: 'M7 3v18M7 5l10 5.5L7 16',
+      val: 'M12 3l7 9-7 9-7-9ZM12 8v8', arg: 'M5 21 12 3l7 18M8.2 14h7.6', op: 'M5 7h14M5 17h14M12 3v18', cmt: 'M6 5h12M6 12h8M6 19h12',
+   };
+   $('#roles').innerHTML = ROLE_ORDER.map((r, i) => `<li style="--i:${i}"><button type="button" class="role-chip rune r-${r}" data-role="${r}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${RUNE[r]}"/></svg><b>${A.ROLES[r].label}</b></button></li>`).join('');
    let stickyRole = null;
-   // the flower's centre reads out whichever petal you're on
+   // the read-out beside the runes says what the rune you're on means
    const kfRead = $('#kfRead');
    let kfShown;
    function readRole(r) {
       if (r === kfShown) return;
       kfShown = r;
-      kfRead.className = 'kf-read' + (r ? ' r-' + r : '');
-      const pick = kf.classList.contains('is-strip') ? 'Pick a colour' : 'Pick a petal';
-      kfRead.innerHTML = r ? `<b>${esc(A.ROLES[r].label)}</b><code>${esc(SAMPLE[r])}</code><span>${esc(A.ROLES[r].help)}</span>` : `<b>${pick}</b><span>Each colour is one job a part of a command can do.</span>`;
+      kfRead.className = 'rune-read' + (r ? ' r-' + r : '');
+      kfRead.innerHTML = r ? `<b>${esc(A.ROLES[r].label)}</b><code>${esc(SAMPLE[r])}</code><span>${esc(A.ROLES[r].help)}</span>` : '<b>Touch a rune</b><span>Seven runes, seven jobs: each colour marks what a part of a command does.</span>';
       kfRead.classList.remove('is-swap'); void kfRead.offsetWidth; kfRead.classList.add('is-swap');
    }
-   // stacked under the decoder (narrow screens, or with a command page docked beside it)
-   // the flower folds into a slim strip of seven glowing pills and a read-out line
-   const kf = $('.keyflower'), kfNarrow = matchMedia('(max-width: 1099px)');
-   function kfMode() {
-      const strip = kfNarrow.matches || document.body.classList.contains('has-drawer');
-      if (strip === kf.classList.contains('is-strip')) return;
-      kf.classList.toggle('is-strip', strip);
-      kfShown = undefined;
-      readRole(stickyRole);
-   }
-   kfNarrow.addEventListener('change', kfMode);
-   kfMode();
    readRole(null);
    $('#roles').addEventListener('pointerover', (e) => { const b = e.target.closest('.role-chip'); if (b) readRole(b.dataset.role); });
    $('#roles').addEventListener('focusin', (e) => { const b = e.target.closest('.role-chip'); if (b) { readRole(b.dataset.role); lightRole(b.dataset.role); } });
@@ -393,240 +399,8 @@
    });
    decode();
 
-   /* ================= 2. star map ================= */
-   const svg = $('#galaxy');
-   // shorter constellation names for the map (the guide keeps the full official names)
-   const MAP_SHORT = { 'anc-manip': 'Manipulators', 'anc-interrog': 'Interrogators', others: 'Working with others', 'll-manip': 'Low-level manipulators', 'll-interrog': 'Low-level interrogators',
-      syncing: 'Syncing', helpers: 'Internal helpers', interfaces: 'Interfaces', formats: 'File formats', external: 'Extras', porcelain: 'Main porcelain' };
-   const mapLines = (list) => list.map((L) => Object.assign({}, L, { short: MAP_SHORT[L.id] || L.short || L.name }));
-   const GALAXIES = [
-      { key: 'sh', title: 'Terminal jungle', coreLabel: '$ shell', lines: mapLines(LINES.sh), palette: ['#FF7A1A', '#FACC15', '#19E3D0'], coreColor: '#FF7A1A', coreGlow: 'gl-prog', coreFill: 'co-prog' },
-      { key: 'git', title: 'Git jungle', coreLabel: 'git', lines: mapLines(LINES.git), palette: ['#FACC15', '#2FD27A', '#19E3D0'], coreColor: '#FACC15', coreGlow: 'gl-sub', coreFill: 'co-sub' },
-   ];
-   const map = G.build(svg, STOPS, GALAXIES);
-   map.nodes.forEach((n, id) => { if (learned.has(id)) n.g.classList.add('is-learned'); });
-   let hintTimer = 0;
-   const Z = G.zoomable(svg, {
-      minScale: 0.03, maxScale: 6,
-      onChange: (s) => {
-         svg.style.setProperty('--k', (1 / s).toFixed(4));
-         svg.dataset.z = s < 0.1 ? '0' : s < 0.3 ? '1' : s < 0.7 ? '2' : '3';
-         if (pcardAt) placeSoon();   // the option pop-out follows its planet
-      },
-      onWheelHint: () => {
-         const h = $('#mapHint');
-         h.hidden = false;
-         clearTimeout(hintTimer);
-         hintTimer = setTimeout(() => { h.hidden = true; }, 1800);
-      },
-   });
-   const narrow = () => $('#mapWrap').clientWidth < 700;
-   const drawerPx = () => (drawer.open && window.innerWidth > 700 && window.innerWidth < 1100 ? drawer.offsetWidth : 0);
-   const flyAll = (animate) => { const [x0, y0, x1, y1] = map.bounds; Z.fitBox(x0, y0, x1, y1, animate, drawerPx()); };
-   const flyGalaxy = (key, animate = true) => {
-      const [x0, y0, x1, y1] = map.galaxies[key].box;
-      if (narrow()) Z.fitBox(x0 + 520, y0 + 60, x0 + 1700, y1, animate, drawerPx());   // phones: the heart and the first vines, readable
-      else Z.fitBox(x0, y0, x1, y1, animate, drawerPx());
-   };
-   requestAnimationFrame(() => { if (narrow()) flyGalaxy('sh', false); else flyAll(false); });
-
-   let selected = null;
-   const hud = $('#hud');
-   function selectStar(id, { fly = true } = {}) {
-      const n = map.nodes.get(id);
-      const st = BY_ID.get(id);
-      if (!n || !st) return;
-      if (selected && map.nodes.get(selected)) map.nodes.get(selected).g.classList.remove('is-selected');
-      selected = id;
-      n.g.classList.add('is-selected');
-      svg.classList.add('has-sel');
-      $$('.c-line.is-on, .const-label.is-on', svg).forEach((x) => x.classList.remove('is-on'));
-      $$(`[data-key="${n.key}"]`, svg).forEach((x) => { if (!x.classList.contains('star')) x.classList.add('is-on'); });
-      hidePcard();
-      const RO = G.showSystem(map, id, {
-         onPlanet: (sid, i) => showPcard(sid, i),
-         onHover: (g, o) => hudPlanet(st, o),
-      });
-      showHud(st);
-      // keep the system clear of the info card: beside it on wide maps, above it on phones
-      const pad = narrow() ? { bottom: hud.offsetHeight + 16 } : { left: hud.offsetWidth + 28, right: drawerPx() };
-      if (fly) Z.fitCircle(n.x, n.y, (RO || n.R + 40) * 1.6 + 80, true, pad);
-   }
-   function clearStar() {
-      if (selected && map.nodes.get(selected)) map.nodes.get(selected).g.classList.remove('is-selected');
-      selected = null;
-      svg.classList.remove('has-sel');
-      $$('.is-on', svg).forEach((x) => x.classList.remove('is-on'));
-      G.clearSystem(map);
-      hidePcard();
-      hud.hidden = true;
-   }
-   function showHud(st) {
-      const cmds = st.example.filter((l) => l.startsWith('$ '));
-      const ex = cmds.find((l) => (' ' + l + ' ').includes(' ' + (st.label || st.name) + ' ')) || cmds[0];
-      hud.innerHTML = `
-         <div class="hud-top"><span class="const-chip" style="--c:${st.line.nebula}">${esc(st.line.code)} ${esc(st.line.short || st.line.name)}</span><span class="lvl lv-${st.level}">${LEVEL[st.level]}</span>
-         <button type="button" class="icon-btn hud-close" aria-label="Close this command"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-         <h3 class="hud-name">${nameHTML(st)}</h3>
-         <p class="hud-desc">${esc(st.desc)}</p>
-         <div class="hud-ex"></div>
-         <p class="hud-planet" id="hudPlanet">${st.options.length ? `${st.options.length} option${st.options.length === 1 ? '' : 's'} sprouting around it. Point at one to preview it, tap it for the full explanation.` : 'No options to orbit: this one is all about its arguments.'}</p>
-         <div class="hud-actions"><button type="button" class="btn primary fx-big" data-open="${st.id}">Open the full guide</button>
-         <button type="button" class="btn ghost" data-learn="${st.id}">${learned.has(st.id) ? 'Learned' : 'Mark learned'}</button></div>`;
-      if (ex) hud.querySelector('.hud-ex').appendChild(A.render(ex.slice(2), { key: false, prompt: true }));
-      hud.hidden = false;
-   }
-   function hudPlanet(st, o) {
-      const p = $('#hudPlanet');
-      if (!p) return;
-      if (!o) { p.textContent = `${st.options.length} options sprouting around it. Point at one to preview it, tap it for the full explanation.`; return; }
-      p.innerHTML = `${flagsHTML(o)} <b>${esc(o.name)}</b>: ${esc(o.d)}`;
-   }
-   hud.addEventListener('click', (e) => {
-      if (e.target.closest('.hud-close')) { clearStar(); return; }
-      const open = e.target.closest('[data-open]');
-      if (open) { openStop(open.dataset.open); return; }
-      const l = e.target.closest('[data-learn]');
-      if (l) { const on = toggleLearned(l.dataset.learn, l); l.textContent = on ? 'Learned' : 'Mark learned'; }
-   });
-
-   /* ---------- the option pop-out: click a planet to read its full explanation right on the map ---------- */
-   const pcard = document.createElement('aside');
-   pcard.className = 'pcard';
-   pcard.hidden = true;
-   pcard.setAttribute('role', 'dialog');
-   pcard.setAttribute('aria-label', 'Option details');
-   $('#mapWrap').appendChild(pcard);
-   let pcardAt = null;
-   function showPcard(id, i) {
-      const st = BY_ID.get(id);
-      const o = st && st.options[i];
-      if (!o) return;
-      const n = st.options.length;
-      pcardAt = { id, i };
-      pcard.style.setProperty('--c', ROLE_COLOR[o.role] || ROLE_COLOR.flag);
-      pcard.innerHTML = `
-         <div class="pcard-top">
-            <span class="pcard-of"><b>${nameHTML(st)}</b> option ${i + 1} of ${n}</span>
-            <button type="button" class="icon-btn pcard-close" aria-label="Close this option"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-         </div>
-         <div class="pcard-head">${flagsHTML(o)}<span class="opt-name">${esc(o.name)}</span><span class="opt-role r-${o.role}">${roleLabel(o.role)}</span></div>
-         <div class="pcard-body">
-            <p class="pcard-deep">${esc(o.deep || o.d)}</p>
-            ${o.val ? `<p class="opt-val"><span class="r-val">Takes a value:</span> ${esc(o.val)}</p>` : ''}
-            <div class="pcard-ex"></div>
-            ${o.use ? `<p class="opt-use"><b>Real use</b> ${esc(o.use)}</p>` : ''}
-         </div>
-         <div class="pcard-actions">
-            ${n > 1 ? `<button type="button" class="icon-btn" data-pstep="-1" aria-label="Previous option"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-            <button type="button" class="icon-btn" data-pstep="1" aria-label="Next option"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` : ''}
-            <button type="button" class="btn primary fx-big" data-popen>Open in the guide</button>
-         </div>`;
-      pcard.querySelector('.pcard-ex').appendChild(optionExample(st, o, { key: false }));
-      pcard.hidden = false;
-      $$('.planet', svg).forEach((p) => p.classList.toggle('is-active', +p.dataset.opt === i));
-      placePcard();
-   }
-   function hidePcard() {
-      if (pcard.hidden) return;
-      pcard.hidden = true;
-      pcardAt = null;
-      $('#mapWrap').classList.remove('has-sheet');
-      A.hideTip();
-      $$('.planet.is-active', svg).forEach((p) => p.classList.remove('is-active'));
-   }
-   // beside the planet, on the side facing away from its star; a bottom sheet on phones
-   function placePcard() {
-      if (pcard.hidden || !pcardAt) return;
-      const sheet = narrow();
-      pcard.classList.toggle('is-sheet', sheet);
-      $('#mapWrap').classList.toggle('has-sheet', sheet);
-      if (sheet) { pcard.style.left = pcard.style.top = ''; return; }
-      const planet = svg.querySelector(`.planet[data-opt="${pcardAt.i}"]`);
-      const star = map.nodes.get(pcardAt.id);
-      if (!planet || !star) { hidePcard(); return; }
-      const W = $('#mapWrap').getBoundingClientRect();
-      const r = planet.querySelector('.planet-body').getBoundingClientRect();
-      const lab = planet.querySelector('.planet-label').getBoundingClientRect();
-      const sr = star.g.querySelector('.body').getBoundingClientRect();
-      const w = pcard.offsetWidth, h = pcard.offsetHeight;
-      const py = r.top + r.height / 2 - W.top;
-      const rightEdge = Math.max(r.right, lab.right) - W.left, leftEdge = Math.min(r.left, lab.left) - W.left;
-      const right = r.left + r.width / 2 >= sr.left + sr.width / 2;
-      let x = right ? rightEdge + 16 : leftEdge - w - 16;
-      if (x + w > W.width - 12 || x < 12) x = right ? leftEdge - w - 16 : rightEdge + 16;   // flip when it doesn't fit
-      x = Math.max(12, Math.min(W.width - w - 12, x));
-      const y = Math.max(70, Math.min(W.height - h - 12, py - h / 2));
-      pcard.style.left = `${x}px`;
-      pcard.style.top = `${y}px`;
-   }
-   let placeRaf = 0;
-   const placeSoon = () => { cancelAnimationFrame(placeRaf); placeRaf = requestAnimationFrame(placePcard); };
-   window.addEventListener('resize', placeSoon);
-   pcard.addEventListener('click', (e) => {
-      if (!pcardAt) return;
-      if (e.target.closest('.pcard-close')) { hidePcard(); return; }
-      const step = e.target.closest('[data-pstep]');
-      if (step) {
-         const st = BY_ID.get(pcardAt.id);
-         showPcard(pcardAt.id, (pcardAt.i + +step.dataset.pstep + st.options.length) % st.options.length);
-         return;
-      }
-      if (e.target.closest('[data-popen]')) { const { id, i } = pcardAt; openStop(id, { opt: i }); }
-   });
-   pcard.addEventListener('keydown', (e) => {
-      if (!pcardAt || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.target.closest('input')) return;
-      const st = BY_ID.get(pcardAt.id);
-      showPcard(pcardAt.id, (pcardAt.i + (e.key === 'ArrowRight' ? 1 : -1) + st.options.length) % st.options.length);
-      pcard.querySelector(`[data-pstep="${e.key === 'ArrowRight' ? 1 : -1}"]`)?.focus();
-   });
-
-   svg.addEventListener('click', (e) => {
-      if (Z.wasDrag()) return;
-      if (e.target.closest('.planet')) return;
-      const star = e.target.closest('.star');
-      if (star) {
-         if (star.dataset.id === selected) openStop(selected);
-         else selectStar(star.dataset.id);
-         return;
-      }
-      const cl = e.target.closest('.const-label');
-      if (cl) { const c = map.clusters.get(cl.dataset.key); if (c) { clearStar(); Z.fitCircle(c.cx, c.cy, c.cr + 60, true, drawerPx()); } return; }
-      const core = e.target.closest('.core, .galaxy-title');
-      if (core) { clearStar(); flyGalaxy(core.dataset.galaxy); return; }
-      clearStar();
-   });
-   // hover a star: its name floats up even when zoomed out
-   const starTip = document.createElement('div');
-   starTip.className = 'star-tip';
-   starTip.hidden = true;
-   $('#mapWrap').appendChild(starTip);
-   svg.addEventListener('pointerover', (e) => {
-      const star = e.target.closest('.star');
-      if (!star) return;
-      const st = BY_ID.get(star.dataset.id);
-      starTip.innerHTML = `<b>${nameHTML(st)}</b><span>${esc(st.desc)}</span>`;
-      starTip.hidden = false;
-      const r = star.querySelector('.body').getBoundingClientRect();
-      const w = $('#mapWrap').getBoundingClientRect();
-      starTip.style.left = `${Math.min(w.width - 250, Math.max(8, r.left - w.left + r.width / 2 - 110))}px`;
-      starTip.style.top = `${Math.max(8, r.top - w.top - 64)}px`;
-   });
-   svg.addEventListener('pointerout', (e) => { if (e.target.closest('.star') && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.star'))) starTip.hidden = true; });
-   svg.addEventListener('pointerdown', () => { starTip.hidden = true; });
-
-   $('.map-btns').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-fly]');
-      if (!b) return;
-      clearStar();
-      if (b.dataset.fly === 'all') flyAll(true); else flyGalaxy(b.dataset.fly);
-   });
-   $('.map-zoom').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-zoom]');
-      if (b) Z.zoomBy(b.dataset.zoom === 'in' ? 1.6 : 1 / 1.6);
-   });
-
-   // search on the map: matching stars glow, Enter flies to the best one
+   /* ================= 2. search: shared by the collection and the palette ================= */
+   // best matches first: exact name, then name start, an option, the description, then anywhere on the page
    const matchStops = (q) => {
       q = q.trim().toLowerCase();
       if (!q) return [];
@@ -651,76 +425,110 @@
       }
       return STOPS.map((s) => [s, score(s)]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
    };
-   const mapFind = $('#mapFind');
-   mapFind.addEventListener('input', () => {
-      const hits = new Set(matchStops(mapFind.value).map((s) => s.id));
-      svg.classList.toggle('is-searching', !!mapFind.value.trim());
-      map.nodes.forEach((n, id) => n.g.classList.toggle('is-hit', hits.has(id)));
-   });
-   mapFind.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      const best = matchStops(mapFind.value)[0];
-      if (best) selectStar(best.id);
-   });
-
-   /* ================= 3. guide ================= */
-   let tab = store.get('cg-tab', 'sh'), level = 'all', query = '';
+   /* ================= 3. the collection: a binder of spell cards ================= */
+   let tab = store.get('cg-tab', 'sh'), level = 'all', query = '', page = 0;
    if (tab !== 'sh' && tab !== 'git') tab = 'sh';
-   const guideList = $('#guideList');
-   function card(st) {
-      const lit = learned.has(st.id) ? ' is-learned' : '';
-      return `<button type="button" class="card${lit}" data-card="${st.id}" style="--c:${ROLE_COLOR[st.role]}">
-         <span class="card-name">${nameHTML(st)}</span>
-         <span class="card-desc">${esc(st.desc)}</span>
-         <span class="card-meta"><i class="dot lv-${st.level}" title="${LEVEL[st.level]}"></i>${LEVEL[st.level]}${st.options.length ? `<span class="card-opts">${st.options.length} option${st.options.length === 1 ? '' : 's'}</span>` : ''}</span>
-         <span class="card-check" aria-label="${lit ? 'Learned' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
-      </button>`;
+   const PER_PAGE = 12;
+   const guideList = $('#guideList'), packEl = $('#pack');
+   let pages = [];
+   const ok = (s) => level === 'all' || (level === 'todo' ? !learned.has(s.id) : s.level === level);
+   // a card's own HTML: the collector number counts it within its whole family
+   const cardHTML = (st, extra = {}) => C.html(st, Object.assign({ esc, nameHTML, flagHTML: (o) => `<code class="r-${o.role}">${esc(firstFlag(o.flag))}</code>`,
+      learned: learned.has(st.id), index: st.line.stops.indexOf(st), total: st.line.stops.length }, extra));
+
+   // the binder is a row of pages: up to 12 cards from one pack (family), or from the search results
+   function buildPages() {
+      const hits = query.trim() ? matchStops(query) : null;
+      paintTabCounts(hits ? new Set(hits.map((s) => s.id)) : null);
+      pages = [];
+      const chunk = (list, base) => {
+         const parts = Math.max(1, Math.ceil(list.length / PER_PAGE));
+         for (let i = 0; i < parts; i++) pages.push(Object.assign({ list: list.slice(i * PER_PAGE, i * PER_PAGE + PER_PAGE), part: i, parts, count: list.length }, base));
+      };
+      if (hits) { const list = hits.filter((s) => s.galaxy === tab && ok(s)); if (list.length) chunk(list, { search: true }); }
+      else LINES[tab].forEach((L) => { const list = L.stops.filter(ok); if (list.length) chunk(list, { L }); });
    }
-   function renderGuide() {
+   const packWord = (L) => C.ELEMENTS[C.element(L.stops[0])].label;
+   function paintPack(pg) {
+      const at = `<span class="pk-page">Page ${page + 1} of ${pages.length}</span>`;
+      const nav = (d) => `<button type="button" class="icon-btn pk-nav" data-page="${d}" aria-label="${d < 0 ? 'Previous' : 'Next'} page"${(d < 0 ? page === 0 : page === pages.length - 1) ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg></button>`;
+      if (!pg) { packEl.innerHTML = ''; return; }
+      if (pg.search) {
+         packEl.style.setProperty('--c', 'var(--val)');
+         packEl.innerHTML = `${nav(-1)}<div class="pk-body"><span class="pk-code pk-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></span>
+            <div class="pk-text"><h3>${pg.count} card${pg.count === 1 ? '' : 's'} match “${esc(query.trim())}”</h3><p>Best matches first, in the ${tab === 'git' ? 'Git' : 'Terminal'} deck.</p></div>${at}</div>${nav(1)}`;
+         return;
+      }
+      const L = pg.L, all = L.stops.filter(ok);
+      const tally = ['everyday', 'handy', 'deep'].map((lv) => [lv, all.filter((s) => s.level === lv).length]).filter(([, n]) => n)
+         .map(([lv, n]) => `<span class="pk-tally"><i class="gem gem-${lv}"></i>${n} ${C.RARITY[lv].label.toLowerCase()}</span>`).join('');
+      packEl.style.setProperty('--c', L.nebula);
+      packEl.innerHTML = `${nav(-1)}<div class="pk-body"><span class="pk-code">${esc(L.code)}</span>
+         <div class="pk-text"><h3>${esc(L.name)}</h3><p>${esc(L.blurb || '')}</p><p class="pk-meta"><span class="pk-el">${packWord(L)} pack</span>${tally}${pg.parts > 1 ? `<span>part ${pg.part + 1} of ${pg.parts}</span>` : ''}</p></div>${at}</div>${nav(1)}`;
+   }
+   function renderGuide({ deal = true } = {}) {
       $$('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
       guideList.setAttribute('aria-labelledby', 'tab-' + tab);
       $$('#showMenu [data-level]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.level === level)));
-      const pick = $(`#showMenu [data-level="${level}"]`);
-      $('#showLabel').textContent = pick.dataset.short || pick.querySelector('b').textContent;
+      const lv = $(`#showMenu [data-level="${level}"]`);
+      $('#showLabel').textContent = lv.dataset.short || lv.querySelector('b').textContent;
       $('#showPop').classList.toggle('is-set', level !== 'all');
-      const hits = query.trim() ? new Set(matchStops(query).map((s) => s.id)) : null;
-      paintTabCounts(hits);
-      const ok = (s) => (!hits || hits.has(s.id)) && (level === 'all' || (level === 'todo' ? !learned.has(s.id) : s.level === level));
-      let shown = 0;
-      const html = LINES[tab].map((L) => {
-         const list = L.stops.filter(ok);
-         if (!list.length) return '';
-         shown += list.length;
-         return `<section class="group" id="c-${tab}-${slug(L.id)}" style="--c:${L.nebula}">
-            <header class="group-head"><span class="group-code">${esc(L.code)}</span><h3>${esc(L.name)}</h3><p>${esc(L.blurb || '')}</p></header>
-            <div class="cards">${list.map(card).join('')}</div></section>`;
-      }).join('');
-      guideList.innerHTML = html;
-      $('#guideEmpty').hidden = shown > 0;
-      // the Families menu lists only the families that have something to show, with how many
-      $('#famMenu').innerHTML = LINES[tab].map((L) => [L, L.stops.filter(ok).length]).filter(([, n]) => n).map(([L, n], i) =>
-         `<a class="drop-item fam-item" href="#c-${tab}-${slug(L.id)}" style="--c:${L.nebula};--i:${i}"><span class="fam-code">${esc(L.code)}</span><b>${esc(L.short || L.name)}</b><em>${n}</em></a>`).join('')
+      if (!pages.length) buildPages();
+      page = Math.max(0, Math.min(page, pages.length - 1));
+      const pg = pages[page];
+      paintPack(pg);
+      guideList.innerHTML = pg ? pg.list.map((st, i) => cardHTML(st, { deal: i })).join('') : '';
+      guideList.classList.toggle('is-dealing', deal && !reduce());
+      $('#guideEmpty').hidden = !!pg;
+      $('#pager').hidden = pages.length < 2;
+      $('#pgAt').textContent = pages.length ? `Page ${page + 1} of ${pages.length}` : '';
+      $$('#pager [data-page]').forEach((b) => { b.disabled = +b.dataset.page < 0 ? page === 0 : page >= pages.length - 1; });
+      // the Packs menu lists the packs that have cards to show, with how many
+      const seen = new Map();
+      pages.forEach((p, i) => { if (p.L && !seen.has(p.L)) seen.set(p.L, i); });
+      $('#famMenu').innerHTML = [...seen].map(([L, i], n) =>
+         `<a class="drop-item fam-item" href="#pack-${i}" data-to="${i}" style="--c:${L.nebula};--i:${n}"${pg && pg.L === L ? ' aria-current="true"' : ''}><span class="fam-code">${esc(L.code)}</span><b>${esc(L.short || L.name)}</b><em>${L.stops.filter(ok).length}</em></a>`).join('')
          || '<p class="fam-none">Nothing matches right now.</p>';
    }
-   $('.tabs[aria-label="Galaxy"]').addEventListener('click', (e) => {
+   // rebuild after a change of deck, rarity or search; stay on the same pack when it's still there
+   function rebuild(keepPack = true) {
+      const was = pages[page] && pages[page].L;
+      buildPages();
+      page = 0;
+      if (keepPack && was) { const i = pages.findIndex((p) => p.L === was); if (i >= 0) page = i; }
+      renderGuide();
+   }
+   function turnPage(to, { scroll = false } = {}) {
+      if (to < 0 || to >= pages.length || to === page) return;
+      page = to;
+      renderGuide();
+      const r = packEl.getBoundingClientRect();
+      FX.burst(r.left + Math.min(r.width / 2, 140), r.top + r.height / 2, getComputedStyle(packEl).getPropertyValue('--c').trim() || null, 1.2);
+      if (scroll || r.top < 0 || r.top > innerHeight * 0.6) $('#binder').scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' });
+   }
+   $('#binder').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-page]');
+      if (b && !b.disabled) turnPage(page + +b.dataset.page, { scroll: !!b.closest('#pager') });
+   });
+   $('.tabs[aria-label="Deck"]').addEventListener('click', (e) => {
       const b = e.target.closest('[data-tab]');
-      if (!b) return;
+      if (!b || b.dataset.tab === tab) return;
       tab = b.dataset.tab;
       store.set('cg-tab', tab);
-      renderGuide();
+      rebuild(false);
    });
-   $('.tabs[aria-label="Galaxy"]').addEventListener('keydown', (e) => {
+   $('.tabs[aria-label="Deck"]').addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
       tab = tab === 'sh' ? 'git' : 'sh';
-      renderGuide();
+      store.set('cg-tab', tab);
+      rebuild(false);
       $(`#tab-${tab}`).focus();
    });
    $('#showMenu').addEventListener('click', (e) => {
       const b = e.target.closest('[data-level]');
       if (!b) return;
       level = b.dataset.level;
-      renderGuide();
+      rebuild();
       dropOpen($('#showPop'), false);
       $('#showPop .drop-btn').focus({ preventScroll: true });
    });
@@ -730,30 +538,91 @@
       clearTimeout(findTimer);
       findTimer = setTimeout(() => {
          query = guideFind.value;
-         // jump to the galaxy that has the best match
-         const best = matchStops(query)[0];
-         if (best && !LINES[tab].some((L) => L.stops.includes(best))) tab = best.galaxy;
-         renderGuide();
-      }, 120);
+         // switch to the deck that has the best match
+         const best = query.trim() && matchStops(query)[0];
+         if (best && best.galaxy !== tab) { tab = best.galaxy; store.set('cg-tab', tab); }
+         rebuild(false);
+      }, 140);
    });
    $('#famMenu').addEventListener('click', (e) => {
-      const a = e.target.closest('a');
+      const a = e.target.closest('[data-to]');
       if (!a) return;
       e.preventDefault();
       dropOpen($('#famPop'), false);
-      const t = document.getElementById(a.getAttribute('href').slice(1));
-      if (!t) return;
-      t.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' });
-      // the family you jumped to flashes once so you can see where you landed
-      t.classList.remove('is-landed'); void t.offsetWidth; t.classList.add('is-landed');
-      t.setAttribute('tabindex', '-1');   // so the next Tab carries on from this family
-      t.focus({ preventScroll: true });
-   });
-   guideList.addEventListener('click', (e) => {
-      const c = e.target.closest('[data-card]');
-      if (c) openStop(c.dataset.card);
+      turnPage(+a.dataset.to, { scroll: true });
+      packEl.classList.remove('is-torn'); void packEl.offsetWidth; packEl.classList.add('is-torn');
    });
    $('#topSearch').addEventListener('click', () => openPalette());
+
+   // find a card in the binder: right deck, right page, then it glows and casts its spell
+   function findCard(id) {
+      const st = BY_ID.get(id);
+      if (!st) return;
+      if (tab !== st.galaxy || !ok(st) || query) {
+         tab = st.galaxy; store.set('cg-tab', tab);
+         if (!ok(st)) level = 'all';
+         query = ''; guideFind.value = '';
+      }
+      buildPages();
+      page = Math.max(0, pages.findIndex((p) => p.list.includes(st)));
+      renderGuide();
+      const el = guideList.querySelector(`[data-card="${id}"]`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'center' });
+      el.classList.add('is-landed');
+      setTimeout(() => { castFrom(el, st, 1.3); el.classList.remove('is-landed'); }, reduce() ? 0 : 520);
+   }
+
+   /* ---------- the cards themselves: tilt, foil, flip ---------- */
+   const castFrom = (el, st, power = 1) => { const r = el.getBoundingClientRect(); FX.cast(r.left + r.width / 2, r.top + r.height * 0.36, C.element(st), st.line.nebula, power); };
+   function flip(card, toBack) {
+      const back = toBack == null ? !card.classList.contains('is-flipped') : toBack;
+      card.classList.toggle('is-flipped', back);
+      $('.scard-front', card).inert = back;
+      $('.scard-back', card).inert = !back;
+      if (back) castFrom(card, BY_ID.get(card.dataset.card), card.classList.contains('is-hero') ? 1.4 : 0.9);
+      requestAnimationFrame(() => { const f = back ? $('.sb-actions [data-open]', card) : $('.scard-hit', card); if (f) f.focus({ preventScroll: true }); });
+   }
+   document.addEventListener('click', (e) => {
+      const card = e.target.closest('.scard');
+      if (!card) return;
+      if (e.target.closest('[data-flip]')) { flip(card); return; }
+      const open = e.target.closest('[data-open]');
+      if (open) { openStop(open.dataset.open, { opt: open.dataset.opt != null ? +open.dataset.opt : null }); return; }
+      const l = e.target.closest('[data-learn]');
+      if (l) toggleLearned(l.dataset.learn, l);
+   });
+   // the card leans toward your pointer and its foil catches the light
+   let tilted = null;
+   document.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      const card = e.target.closest && e.target.closest('.scard');
+      if (tilted && tilted !== card) { tilted.style.removeProperty('--rx'); tilted.style.removeProperty('--ry'); tilted.classList.remove('is-tilt'); tilted = null; }
+      if (!card || reduce()) return;
+      const r = card.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      const k = card.classList.contains('is-hero') ? 16 : 11;
+      card.style.setProperty('--rx', `${((0.5 - y) * k).toFixed(2)}deg`);
+      card.style.setProperty('--ry', `${((x - 0.5) * k).toFixed(2)}deg`);
+      card.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
+      card.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+      card.classList.add('is-tilt');
+      tilted = card;
+   }, { passive: true });
+
+   /* ---------- the forge's featured card: one fresh off the anvil ---------- */
+   const heroPool = STOPS.filter((s) => s.options.length >= 3 && s.level !== 'everyday');
+   let heroAt = null;
+   function drawHero(cast = true) {
+      let st = pick(heroPool);
+      for (let i = 0; i < 8 && st === heroAt; i++) st = pick(heroPool);
+      heroAt = st;
+      const box = $('#heroCard');
+      box.innerHTML = cardHTML(st, { hero: true });
+      box.classList.remove('is-drawn'); void box.offsetWidth; box.classList.add('is-drawn');
+      if (cast) setTimeout(() => castFrom(box.firstElementChild, st, 1.6), reduce() ? 0 : 260);
+   }
+   $('#drawBtn').addEventListener('click', () => drawHero());
 
    /* ================= 4. the command drawer ================= */
    const drawer = $('#drawer');
@@ -831,13 +700,13 @@
       drawer.style.setProperty('--c', st.line.nebula);
       drawer.innerHTML = `
          <div class="d-head">
-            <div class="d-crumbs"><span class="const-chip" style="--c:${st.line.nebula}">${esc(st.line.code)} ${esc(st.line.short || st.line.name)}</span><span class="lvl lv-${st.level}">${LEVEL[st.level]}</span><span class="d-gal">${st.galaxy === 'git' ? 'Git jungle' : 'Terminal jungle'}</span></div>
+            <div class="d-crumbs"><span class="const-chip" style="--c:${st.line.nebula}">${esc(st.line.code)} ${esc(st.line.short || st.line.name)}</span><span class="lvl lv-${st.level}"><i class="gem gem-${st.level}"></i>${LEVEL[st.level]}</span><span class="d-gal">${C.ELEMENTS[C.element(st)].label} spell in the ${st.galaxy === 'git' ? 'Git' : 'Terminal'} deck</span></div>
             <button type="button" class="icon-btn d-close" aria-label="Close the guide panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
             <h2 id="dTitle" class="d-name" tabindex="-1">${nameHTML(st)}</h2>
             <p class="d-desc">${esc(st.desc)}</p>
             <div class="d-actions">
-               <button type="button" class="btn ${isL ? 'is-on' : ''}" data-learn="${st.id}" aria-pressed="${isL}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>${isL ? 'Learned' : 'Mark learned'}</span></button>
-               <button type="button" class="btn ghost" data-show="${st.id}">Show on map</button>
+               <button type="button" class="btn ${isL ? 'is-on' : ''}" data-learn="${st.id}" aria-pressed="${isL}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h9l2 3-2 3H5l-1.5-3Z"/><path d="M12 15v6M4 21h12"/></svg><span>${isL ? 'Forged' : 'Mark as forged'}</span></button>
+               <button type="button" class="btn ghost" data-show="${st.id}">Find its card</button>
                <span class="d-nav"><button type="button" class="icon-btn" data-go="${prev.id}" aria-label="Previous: ${esc(prev.typed)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="icon-btn" data-go="${next.id}" aria-label="Next: ${esc(next.typed)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
             </div>
          </div>
@@ -880,13 +749,13 @@
       });
    }
 
-   function openStop(id, { opt = null, focus = true } = {}) {
+   function openStop(id, { opt = null, focus = true, cast = true } = {}) {
       const st = BY_ID.get(id);
       if (!st) return;
       current = st;
       remember(st.id);
       renderDrawer(st);
-      if (!drawer.open) keepPlace(() => { drawer.show(); document.body.classList.add('has-drawer'); kfMode(); });
+      if (!drawer.open) keepPlace(() => { drawer.show(); document.body.classList.add('has-drawer'); });
       try { history.replaceState(null, '', '#' + st.id); } catch (e) { /* sandboxed */ }
       const body = $('#dBody');
       if (opt != null) {
@@ -902,12 +771,12 @@
          }
       } else body.scrollTop = 0;
       if (focus) $('#dTitle').focus({ preventScroll: true });
-      if (map.nodes.has(id) && selected !== id) selectStar(id, { fly: isMapVisible() });
+      // opening a card casts its spell from the page's title
+      if (cast) setTimeout(() => { const r = $('#dTitle').getBoundingClientRect(); FX.cast(r.left + 60, r.top + r.height / 2, C.element(st), st.line.nebula, 1.1); }, reduce() ? 0 : 200);
    }
    // the page narrows when the drawer docks: keep whatever you were looking at in place
    function keepPlace(change) {
-      const wrap = $('#mapWrap');
-      const anchor = isMapVisible() ? wrap : ($$('.card:focus, .card:hover')[0] || [...document.querySelectorAll('.group, .hero, .sec-head')].find((x) => x.getBoundingClientRect().bottom > 80));
+      const anchor = $$('.scard:focus-within, .scard:hover')[0] || [...document.querySelectorAll('#binder, .anvil, .hero, .sec-head')].find((x) => x.getBoundingClientRect().bottom > 80);
       const before = anchor ? anchor.getBoundingClientRect().top : 0;
       change();
       if (anchor) {
@@ -917,11 +786,10 @@
    }
    function closeDrawer() {
       if (!drawer.open) return;
-      keepPlace(() => { drawer.close(); document.body.classList.remove('has-drawer'); kfMode(); });
+      keepPlace(() => { drawer.close(); document.body.classList.remove('has-drawer'); });
       A.hideTip();
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* sandboxed */ }
    }
-   const isMapVisible = () => { const r = $('#mapWrap').getBoundingClientRect(); return r.bottom > 80 && r.top < window.innerHeight - 80; };
 
    drawer.addEventListener('click', (e) => {
       if (e.target.closest('.d-close')) { closeDrawer(); return; }
@@ -940,9 +808,6 @@
       const l = e.target.closest('[data-learn]');
       if (l) {
          const on = toggleLearned(l.dataset.learn, l);
-         l.classList.toggle('is-on', on);
-         l.setAttribute('aria-pressed', String(on));
-         l.querySelector('span').textContent = on ? 'Learned' : 'Mark learned';
          return;
       }
       const jump = e.target.closest('[data-jump]');
@@ -954,8 +819,8 @@
       }
       const show = e.target.closest('[data-show]');
       if (show) {
-         $('#map').scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth' });
-         setTimeout(() => selectStar(show.dataset.show), reduce() ? 0 : 420);
+         if (window.innerWidth < 1100) closeDrawer();   // the page covers the binder on smaller screens
+         findCard(show.dataset.show);
       }
    });
    drawer.addEventListener('cancel', (e) => { e.preventDefault(); closeDrawer(); });
@@ -1233,7 +1098,7 @@
       const b = $('[data-act=weather]');
       const on = FX.weather();
       b.setAttribute('aria-pressed', String(on));
-      b.querySelector('span').textContent = on ? 'Spores: on' : 'Spores: off';
+      b.querySelector('span').textContent = on ? 'Embers: on' : 'Embers: off';
    }
    // quick actions, used by the seed and by the "Surprise me" buttons
    document.addEventListener('click', (e) => {
@@ -1242,12 +1107,12 @@
       const act = b.dataset.act;
       if (act === 'random') openStop(pick(STOPS.filter((x) => x !== current)).id);
       else if (act === 'search') openPalette();
-      else if (act === 'tree-sh' || act === 'tree-git') {
-         // fly the jungle map to that row
-         const k = act.slice(5);
-         $('#map').scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth' });
-         clearStar();
-         setTimeout(() => flyGalaxy(k), reduce() ? 0 : 420);
+      else if (act === 'deck-sh' || act === 'deck-git') {
+         // open that deck at its first pack
+         tab = act.slice(5); store.set('cg-tab', tab);
+         query = ''; guideFind.value = '';
+         rebuild(false);
+         $('#collection').scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth' });
       } else if (act === 'weather') {
          FX.weather(!FX.weather());
          store.set('cg-rain', FX.weather() ? '1' : '0');
@@ -1263,16 +1128,16 @@
          navLinks.forEach((a) => a.classList.toggle('is-on', a.getAttribute('href') === '#' + en.target.id));
       });
    }, { rootMargin: '-45% 0px -50% 0px' });
-   ['decode', 'map', 'guide'].forEach((id) => { const el = document.getElementById(id); if (el) spy.observe(el); });
+   ['forge', 'anvil', 'collection'].forEach((id) => { const el = document.getElementById(id); if (el) spy.observe(el); });
 
    /* ================= keyboard and links ================= */
    document.addEventListener('keydown', (e) => {
       const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
       if (e.key === 'Escape' && closeDrops()) return;
       if (e.key === 'Escape' && seed.classList.contains('is-open')) { seedMenu(false); seedBtn.focus(); return; }
-      if (e.key === 'Escape' && !pcard.hidden && !play.open) { hidePcard(); return; }
       if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K') && !play.open) { e.preventDefault(); openPalette(); return; }
       if (e.key === 'Escape' && drawer.open && !play.open) { closeDrawer(); return; }
+      if (e.key === 'Escape' && !play.open) { const f = $('.scard.is-flipped'); if (f) { flip(f, false); return; } }
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === '/') { e.preventDefault(); openPalette(); }
       else if (drawer.open && !play.open && (e.key === ']' || e.key === '[')) {
@@ -1283,13 +1148,15 @@
    });
    function route() {
       const h = decodeURIComponent(location.hash.slice(1));
-      if (BY_ID.has(h)) { openStop(h, { focus: false }); return; }
+      if (BY_ID.has(h)) { openStop(h, { focus: false, cast: false }); return; }
       if (h === 'play') openPlay('decode');
    }
    window.addEventListener('hashchange', route);
 
    paintLearned();
-   renderGuide();
+   buildPages();
+   renderGuide({ deal: false });
+   drawHero(false);
    route();
    FX.init();
    FX.weather(store.get('cg-rain', '1') !== '0');
@@ -1297,7 +1164,6 @@
    // small stat line for the hero
    const stat = document.createElement('p');
    stat.className = 'hero-stat';
-   stat.textContent = `${STOPS.filter((s) => s.galaxy === 'sh').length} terminal commands and ${STOPS.filter((s) => s.galaxy === 'git').length} Git commands, with ${optionTotal} options explained.`;
-   const getApp = $('.hero-head .get-app');   // web only; the Android app has no download button
-   if (getApp) getApp.before(stat); else $('.hero-head').appendChild(stat);
+   stat.textContent = `${STOPS.filter((s) => s.galaxy === 'sh').length} terminal cards and ${STOPS.filter((s) => s.galaxy === 'git').length} Git cards, with ${optionTotal.toLocaleString('en')} options explained.`;
+   $('.hero-lede').after(stat);
 })();

@@ -1,18 +1,31 @@
-# Command Galaxy
+# Spell Forge (Command Galaxy)
 
-An interactive guide to Linux, Arch, WSL and Git commands. Every command line is split into colour-coded parts, and each part is explained. This version is a jungle at night where everything glows: commands hang as blooms on vines, spores drift up the screen, and every click strikes lightning.
+An interactive guide to Linux, Arch, WSL and Git commands, built as a deck of spell cards forged in a volcano. Every command is a collectible holo card. Every command line can be split into colour-coded parts, and each part is explained. Embers rise off the lava, every click strikes sparks, and opening a card casts its spell.
 
-The page scrolls from top to bottom: the decoder and its colour key, the jungle map, then the field guide.
+The page scrolls from top to bottom: the forge (a featured card), the anvil (the decoder and its runes), then the collection.
 
-- **Decoder:** type any command, or pick one from the Examples menu, and watch it split into colours. Hover a part (or tap it on a phone) and its explanation lights up in the same colour. Click a command, option or operator to open its page. The colour key is a seven-petal flower beside the decoder (on narrower screens it folds into a slim strip of seven glowing pills): point at a colour to light it up in the decoder, click it to keep it lit.
-- **Jungle map:** two canopy vines, Terminal on top and Git below. Every family of commands hangs down as a vine (big families split into strands), and each command glows on it as a bloom: everyday commands near the canopy and brightest, deep ones down at the tips. Zoom in and tiny green buds appear: a command's options. Tap a bloom and its options sprout around it; tap one to read its full explanation right on the map.
-- **Field guide:** big neon cards for every command, grouped by family, with a light trail that runs round a card when you point at it. Search, use the Show menu to filter by how often you'd use a command, jump straight to a family from the Families menu, and mark commands as learned to light up their blooms. Each command's page slides out from the side, with chips at the top to jump to its overview, real-life use, example, options and pro tip.
-- **Search everything:** press `/` or `Ctrl K` (or the Search button) for a palette that finds commands and options together. Try `rebase`, `-r`, or a command with an option like `tar -x`. Arrow keys move, Enter opens.
-- **Quick menu:** the glowing button in the corner blooms into Surprise me, Search, Play, jump to the Terminal or Git vine, and spores on or off.
-- **Deep dives everywhere:** in every colour key, in the decoder and in the examples, parts that have a full explanation get a Deep dive button. Stacked letters like `-czvf` get one explanation per letter.
+- **Spell cards:** every command is a card.
+  - Its **rarity** says how often you'd use it: common (copper) for everyday, rare (teal foil) for handy, legendary (gold holo) for the deep cuts.
+  - Its family gives it an **element**: fire, lightning, frost, arcane, earth or wind. The card art is a sigil drawn from its name, with one rune tick round the ring per option.
+  - The gem in the corner shows how many options it takes. Point at a card and it tilts toward you while the foil catches the light.
+  - **Click a card to flip it:** the back lists its options (tap one to read it in full), with buttons to read the whole spell or to forge it (mark it as learned, which stamps the maker's mark on it).
+- **The forge:** a card fresh off the anvil at the top. Press "Draw a card" for another.
+- **The anvil:** type any command, or pick one from the Examples menu, and watch it split into colours. Press Enter to bring the hammer down.
+  - Hover a part (or tap it on a phone) and its explanation lights up in the same colour. Click a command, option or operator to open its page.
+  - The colour key is seven **runes**: point at one to light up every part with that job, click it to keep it lit.
+- **The collection:** a binder with up to 12 cards a page.
+  - Each family is a **pack**. Turn the pages with the arrows, or jump to a pack from the Packs menu.
+  - Switch between the Terminal and Git decks. Filter by rarity (or hide the cards you've forged), or search. Search results get their own pages, best matches first.
+- **A card's page:** opening a card slides out its full page: what it does, a real-life use, a decoded example, every option with a deep dive, and a pro tip. Chips at the top jump to each part. "Find its card" takes you to the card in the binder.
+- **Search everything:** press `/` or `Ctrl K` (or the Search button) for a palette that finds cards and options together. Try `rebase`, `-r`, or a command with an option like `tar -x`. Arrow keys move, Enter opens.
+- **Quick menu:** the glowing hammer in the corner opens Random card, Search, Play, the Terminal or Git deck, and embers on or off.
+- **Deep dives everywhere:** in the anvil and in every example, parts that have a full explanation get a Deep dive button. Stacked letters like `-czvf` get one explanation per letter.
 - **Play:** "Decode it" hides the colours, and you click the part a question asks for. In "Which command?" you read a real-life story with the command's name hidden, then pick the command.
 
-Every click fires a pulsar, a lightning strike and a few leaves in the colour of what you clicked. With reduced motion turned on in your system settings, the effects calm down to one soft ring and the spores stand still.
+**Effects:**
+- Every click is a hammer strike: pulsar rings, a crackle of lightning and sparks that arc and fall.
+- Casting a card plays its element: flames, bolts, frost shards, a magic circle, flying rock or a whirlwind.
+- With reduced motion turned on in your system settings, it all calms down to one soft ring and the embers stand still.
 
 ## The colour key
 
@@ -32,7 +45,7 @@ Every click fires a pulsar, a lightning strike and a few leaves in the colour of
 Terminal-Options/
 ├── index.html          the page (no inline scripts)
 ├── css/app.css         all styles
-├── fonts/              Fraunces, Figtree, JetBrains Mono (self-hosted, with licences)
+├── fonts/              Grenze Gotisch, Alegreya Sans, JetBrains Mono (self-hosted, with licences)
 └── js/
     ├── shell-data.js   68 terminal commands and their options
     ├── shell-about.js  an in-depth explanation for every terminal command
@@ -42,9 +55,9 @@ Terminal-Options/
     ├── git-options.js  Git options, actions and argument hints
     ├── git-options-deep.js  an in-depth explanation for every Git option
     ├── anatomy.js      the colour-coding engine
-    ├── fx.js           spores, fireflies, and the pulsar, lightning and leaves on every click
-    ├── galaxy.js       the jungle map
-    ├── app.js          decoder, map, field guide, command page, search, quick menu, games
+    ├── fx.js           embers, the hammer strike on every click, and each element's spell
+    ├── cards.js        the spell cards: rarity, element, sigil art, front and back
+    ├── app.js          featured card, anvil and runes, collection binder, card pages, search, quick menu, games
     └── native.js       Android app only: the Back button (does nothing on the web)
 ```
 
@@ -76,7 +89,7 @@ If Python isn't installed, run `npx serve .` (this needs Node.js).
 
 ## On trilicit.live
 
-trilicit.live shows this repo on its public Learn page. You don't copy anything into the site.
+trilicit.live shows this repo on its public Learn page. This version is the `spell-forge` branch: `https://trilicit.live/learn/terminal-options/spell-forge/`. You don't copy anything into the site.
 
 - **Every branch is a version.** Push a branch and it appears at `https://trilicit.live/learn/` within about three minutes, or straight away if the GitHub webhook is set up. Delete a branch and its version disappears.
 - **`main` is the main version,** at `https://trilicit.live/learn/terminal-options/`.
@@ -175,4 +188,4 @@ The APK lands in `android/app/build/outputs/apk/debug/`. To change the icon, edi
   - Each option's full explanation lives in `js/shell-options-deep.js`, under the command name and then the option exactly as written in `shell-data.js`. If one is missing, the guide falls back to the short explanation.
 - **Git:** commands live in `js/git-data.js`, their "What it does" explanations in `js/git-about.js` and their options in `js/git-options.js` under `GIT_OPTIONS['name']`. Each option's full explanation lives in `js/git-options-deep.js`, under the subcommand and then the option, spelled exactly as in `git-options.js`.
 
-The map, the guide and the colour coding all pick up changes automatically.
+The cards, the binder and the colour coding all pick up changes automatically. A new family gets its element from `FAMILY_ELEMENT` in `js/cards.js` (arcane if it isn't listed).

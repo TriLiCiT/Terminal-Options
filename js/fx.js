@@ -1,90 +1,82 @@
 /*
- * Command Galaxy: effects
+ * Spell Forge: effects
  * ----------------------------------------------------------------------
- *   - the jungle at night behind the whole app: glowing spores drifting up (they lean toward
- *     your pointer), fireflies and the odd far-off flash of lightning
- *   - every click on anything clickable fires a pulsar, a lightning strike and a few leaves
- *     in the colour of what you clicked
- *   - FX.weather(on) turns the spores and fireflies on or off
- *   - FX.burst(x, y, color, power) lets the app fire one on purpose (right answers, learned!)
+ *   - the forge behind the whole app: embers rise from the lava (they lean toward your
+ *     pointer), and now and then a gust throws up a whole flurry of them
+ *   - every click on anything clickable is a hammer strike: a white-hot flash, pulsar rings,
+ *     a crackle of lightning and sparks that arc and fall
+ *   - FX.strike(x, y, color, power)  a heavier blow, for the anvil and for forging a card
+ *   - FX.cast(x, y, element, color, power)  a card's spell: fire, lightning, frost, arcane, earth or wind
+ *   - FX.burst(x, y, color, power)  the click effect, fired on purpose (right answers, turning a page)
+ *   - FX.weather(on) turns the embers on or off
  *
- * Calm when the system asks for reduced motion: one soft ring, no bolts, still spores.
+ * Calm when the system asks for reduced motion: one soft ring, no bolts, still embers.
  */
 window.FX = (() => {
    'use strict';
 
    const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-   const PALETTE = ['#FF7A1A', '#FACC15', '#2FD27A', '#19E3D0'];
-   const ROLE = { prog: '#FF7A1A', sub: '#FACC15', flag: '#2FD27A', val: '#19E3D0', arg: '#A78BFA', op: '#FF4D8D', cmt: '#8AA5A0' };
-   const CLICKABLE = 'button, a[href], summary, [role="button"], [role="tab"], .tok, .star, .planet, .core, .const-label, .galaxy-title, input[type="checkbox"], select';
+   const ROLE = { prog: '#FF7A1A', sub: '#FACC15', flag: '#2FD27A', val: '#19E3D0', arg: '#A78BFA', op: '#FF4D8D', cmt: '#9C8A80' };
+   const HOT = ['#FFF4DC', '#FFD36B', '#FFA43A', '#FF7A1A', '#FF4A1C'];
+   const CLICKABLE = 'button, a[href], summary, [role="button"], [role="tab"], .tok, input[type="checkbox"], select';
+   const rand = (a, b) => a + Math.random() * (b - a);
 
-   /* ---------------- the jungle at night: glowing spores, fireflies, a far-off flash ---------------- */
+   /* ---------------- the forge: embers rising off the lava ---------------- */
    let weatherOn = true, weatherDraw = null;
-   const SPORE = ['182,255,59', '25,227,208', '47,210,122', '250,204,21', '255,122,26', '167,139,250'];
+   const EMBER = ['255,214,120', '255,164,58', '255,122,26', '255,84,36', '255,240,214'];
    function sky(canvas) {
       const ctx = canvas.getContext('2d');
-      let w = 0, h = 0, dpr = 1, spores = [], flies = [], raf = 0, last = 0, drift = 0, targetDrift = 0, flash = null, nextFlash = 0;
-      const spore = (anywhere) => {
-         const z = 0.3 + Math.random() * 0.7;                      // depth: near spores are bigger, faster, brighter
-         return { x: Math.random() * w, y: anywhere ? Math.random() * h : h + 10 + Math.random() * 60, z, r: 0.6 + z * 1.8,
-            vy: -(0.12 + z * 0.4), p: Math.random() * 7, c: SPORE[Math.random() < 0.55 ? 0 : (1 + Math.random() * (SPORE.length - 1)) | 0] };
+      let w = 0, h = 0, dpr = 1, embers = [], raf = 0, last = 0, drift = 0, targetDrift = 0, nextGust = 0;
+      const ember = (anywhere, gustX) => {
+         const z = 0.25 + Math.random() * 0.75;                      // depth: near embers are bigger, faster, brighter
+         return { x: gustX != null ? gustX + rand(-60, 60) : Math.random() * w, y: anywhere ? Math.random() * h : h + rand(4, 40), z, r: 0.5 + z * 1.6,
+            vy: -(0.25 + z * 0.9) * (gustX != null ? 1.8 : 1), p: Math.random() * 7, life: 1, fade: rand(0.0007, 0.0022), c: EMBER[(Math.random() * EMBER.length) | 0] };
       };
-      const fly = () => ({ x: Math.random() * w, y: h * (0.15 + Math.random() * 0.85), vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.25,
-         p: Math.random() * Math.PI * 2, s: 0.6 + Math.random() * 0.9, c: Math.random() < 0.75 ? '217,243,107' : '25,227,208' });
       const size = () => {
          dpr = Math.min(2, window.devicePixelRatio || 1);
          w = window.innerWidth; h = window.innerHeight;
          canvas.width = w * dpr; canvas.height = h * dpr;
          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-         spores = Array.from({ length: Math.min(140, Math.round((w * h) / 11000)) }, () => spore(true));
-         flies = Array.from({ length: Math.max(8, Math.min(20, Math.round(w / 80))) }, fly);
+         embers = Array.from({ length: Math.min(120, Math.round((w * h) / 12000)) }, () => ember(true));
          draw(0, true);
       };
-      function glowDot(x, y, r, c, a) {
-         const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
-         g.addColorStop(0, `rgba(${c},${a})`);
-         g.addColorStop(0.3, `rgba(${c},${a * 0.35})`);
-         g.addColorStop(1, `rgba(${c},0)`);
-         ctx.fillStyle = g;
-         ctx.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
-      }
       function draw(t, still) {
          ctx.clearRect(0, 0, w, h);
          if (!weatherOn) return;
          ctx.globalCompositeOperation = 'lighter';
-         for (const s of spores) glowDot(s.x, s.y, s.r, s.c, (0.25 + s.z * 0.5) * (still ? 0.8 : 0.65 + 0.35 * Math.sin(t / 900 + s.p)));
-         for (const f of flies) {
-            const blink = still ? 0.7 : Math.max(0, Math.sin(t / 700 * f.s + f.p));
-            if (blink > 0.05) glowDot(f.x, f.y, 2.3, f.c, 0.9 * blink);
-         }
-         ctx.globalCompositeOperation = 'source-over';
-         // now and then, lightning far away lights the leaves for a moment
-         if (flash) {
-            const k = (t - flash) / 900;
-            if (k > 1) flash = null;
-            else {
-               const a = (k < 0.1 ? 1 - k * 10 : k < 0.2 ? 0 : k < 0.3 ? (k - 0.2) * 10 : 1 - (k - 0.3) / 0.7) * 0.1;
-               ctx.fillStyle = `rgba(200,255,230,${Math.max(0, a)})`;
-               ctx.fillRect(0, 0, w, h);
+         for (const e of embers) {
+            const flick = still ? 0.8 : 0.6 + 0.4 * Math.sin(t / 140 * (0.5 + e.z) + e.p);
+            const a = Math.max(0, e.life) * (0.25 + e.z * 0.6) * flick;
+            const g = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, e.r * 5);
+            g.addColorStop(0, `rgba(${e.c},${a})`);
+            g.addColorStop(0.25, `rgba(${e.c},${a * 0.4})`);
+            g.addColorStop(1, `rgba(${e.c},0)`);
+            ctx.fillStyle = g;
+            ctx.fillRect(e.x - e.r * 5, e.y - e.r * 5, e.r * 10, e.r * 10);
+            if (!still && e.z > 0.6) {                               // the nearest ones leave a short streak
+               ctx.strokeStyle = `rgba(${e.c},${a * 0.5})`;
+               ctx.lineWidth = e.r * 0.8;
+               ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x - drift * e.z * 6, e.y - e.vy * 7); ctx.stroke();
             }
          }
+         ctx.globalCompositeOperation = 'source-over';
       }
       function step(dt, t) {
-         drift += (targetDrift - drift) * 0.02;
-         for (const s of spores) {
-            s.y += s.vy * dt;
-            s.x += (Math.sin(t / 1600 + s.p) * 0.25 + drift * s.z) * dt;
-            if (s.y < -20 || s.x < -30 || s.x > w + 30) Object.assign(s, spore(false));
+         drift += (targetDrift - drift) * 0.03;
+         for (const e of embers) {
+            e.y += e.vy * dt;
+            e.x += (Math.sin(t / 700 + e.p) * 0.35 + drift * e.z * 1.4) * dt;
+            e.life -= e.fade * dt;
+            if (e.y < -20 || e.x < -40 || e.x > w + 40 || e.life <= 0) Object.assign(e, ember(false));
          }
-         for (const f of flies) {
-            f.vx += (Math.random() - 0.5) * 0.04; f.vy += (Math.random() - 0.5) * 0.04;
-            f.vx = Math.max(-0.5, Math.min(0.5, f.vx)); f.vy = Math.max(-0.4, Math.min(0.4, f.vy));
-            f.x += f.vx * dt; f.y += f.vy * dt;
-            if (f.x < -10) f.x = w + 10; if (f.x > w + 10) f.x = -10;
-            if (f.y < 0) f.vy += 0.05; if (f.y > h + 10) f.y = h * 0.5;
+         // now and then a gust from the lava throws up a flurry
+         if (!nextGust) nextGust = t + rand(9000, 18000);
+         if (t > nextGust) {
+            const gx = rand(w * 0.1, w * 0.9);
+            for (let i = 0; i < 14 && embers.length < 170; i++) embers.push(Object.assign(ember(false, gx), { fade: rand(0.003, 0.006) }));
+            nextGust = t + rand(12000, 26000);
          }
-         if (!nextFlash) nextFlash = t + 15000 + Math.random() * 25000;
-         if (t > nextFlash) { flash = t; nextFlash = t + 30000 + Math.random() * 40000; }
+         if (embers.length > 130) embers = embers.filter((e, i) => i < 120 || e.life > 0.05);
       }
       function loop(t) {
          raf = requestAnimationFrame(loop);
@@ -96,13 +88,13 @@ window.FX = (() => {
       }
       const start = () => { cancelAnimationFrame(raf); if (reduce()) draw(0, true); else { last = performance.now(); raf = requestAnimationFrame(loop); } };
       window.addEventListener('resize', size);
-      window.addEventListener('pointermove', (e) => { targetDrift = ((e.clientX / Math.max(1, w)) - 0.5) * 0.6; }, { passive: true });
+      window.addEventListener('pointermove', (e) => { targetDrift = ((e.clientX / Math.max(1, w)) - 0.5) * 0.7; }, { passive: true });
       document.addEventListener('visibilitychange', () => { if (document.hidden) cancelAnimationFrame(raf); else start(); });
       weatherDraw = () => { if (reduce()) draw(0, true); };
       size();
       start();
    }
-   // FX.weather() says whether the spores are on; FX.weather(false) stills the spores and fireflies
+   // FX.weather() says whether the embers are on; FX.weather(false) stills them
    function weather(on) {
       if (on === undefined) return weatherOn;
       weatherOn = !!on;
@@ -110,7 +102,7 @@ window.FX = (() => {
       return weatherOn;
    }
 
-   /* ---------------- pulsars and lightning ---------------- */
+   /* ---------------- strikes and spells: one particle system ---------------- */
    let fx = null, fctx = null, parts = [], running = false, fdpr = 1;
    function ensureCanvas() {
       if (!fx) {
@@ -132,58 +124,97 @@ window.FX = (() => {
       if (fx.parentNode !== host) host.appendChild(fx);
       return fctx;
    }
+   const go = () => { if (!running) { running = true; requestAnimationFrame(tick); } };
 
-   function bolt(x, y, angle, length, color) {
+   function boltPts(x, y, angle, length, jag = 1.1) {
       const pts = [[x, y]];
       const steps = 7 + ((Math.random() * 5) | 0);
       let cx = x, cy = y;
       for (let i = 1; i <= steps; i++) {
-         const seg = length / steps;
-         const a = angle + (Math.random() - 0.5) * 1.1;
-         cx += Math.cos(a) * seg;
-         cy += Math.sin(a) * seg;
+         const a = angle + (Math.random() - 0.5) * jag;
+         cx += Math.cos(a) * length / steps;
+         cy += Math.sin(a) * length / steps;
          pts.push([cx, cy]);
       }
       const fork = [];
       if (Math.random() < 0.7) {
          const at = pts[2 + ((Math.random() * (pts.length - 3)) | 0)];
-         let fx2 = at[0], fy2 = at[1];
-         fork.push([fx2, fy2]);
+         let x2 = at[0], y2 = at[1];
+         fork.push([x2, y2]);
          const fa = angle + (Math.random() < 0.5 ? -0.8 : 0.8);
-         for (let i = 0; i < 4; i++) {
-            fx2 += Math.cos(fa + (Math.random() - 0.5)) * length / 9;
-            fy2 += Math.sin(fa + (Math.random() - 0.5)) * length / 9;
-            fork.push([fx2, fy2]);
-         }
+         for (let i = 0; i < 4; i++) { x2 += Math.cos(fa + (Math.random() - 0.5)) * length / 9; y2 += Math.sin(fa + (Math.random() - 0.5)) * length / 9; fork.push([x2, y2]); }
       }
-      return { kind: 'bolt', pts, fork, color, t0: performance.now(), life: 360 };
+      return { pts, fork };
+   }
+   const add = (p) => parts.push(Object.assign({ t0: performance.now() }, p));
+   const sparks = (x, y, n, { spread = Math.PI * 2, dir = -Math.PI / 2, speed = [0.12, 0.42], grav = 0.0007, life = [500, 900], color } = {}) => {
+      for (let i = 0; i < n; i++) {
+         const a = dir + (Math.random() - 0.5) * spread, v = rand(speed[0], speed[1]);
+         add({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, grav, life: rand(life[0], life[1]), color: color && Math.random() < 0.4 ? color : HOT[(Math.random() * 4) | 0] });
+      }
+   };
+   const ring = (x, y, color, r1, { life = 680, w = 3, delay = 0, flat = 1, r0 = 3 } = {}) => add({ kind: 'ring', x, y, color, r0, r1, w, life, flat, t0: performance.now() + delay });
+   const flash = (x, y, color, r, life = 240) => add({ kind: 'flash', x, y, color, r, life });
+
+   // every click: a small hammer strike
+   function burst(x, y, color, power = 1) {
+      const c = color || HOT[3];
+      ensureCanvas();
+      if (reduce()) { ring(x, y, c, 26, { life: 420, w: 2 }); go(); return; }
+      flash(x, y, c, 44 * power);
+      ring(x, y, c, 64 * power);
+      ring(x, y, '#FFF4DC', 88 * power, { delay: 90, w: 2.2 });
+      ring(x, y, c, 112 * power, { delay: 180, w: 1.4 });
+      const n = 1 + ((Math.random() * 2) | 0) + (power > 1 ? 1 : 0), off = Math.random() * Math.PI * 2;
+      for (let i = 0; i < n; i++) add(Object.assign({ kind: 'bolt', color: c, life: 340 }, boltPts(x, y, off + (i / n) * Math.PI * 2 + rand(-0.3, 0.3), rand(60, 110) * power)));
+      sparks(x, y, Math.round(12 * power), { color: c });
+      go();
    }
 
-   function burst(x, y, color, power = 1) {
-      const c = color || PALETTE[(Math.random() * PALETTE.length) | 0];
+   // a heavy blow on the anvil: a flat shockwave and a fan of sparks
+   function strike(x, y, color, power = 1) {
+      const c = color || HOT[3];
       ensureCanvas();
-      const now = performance.now();
-      if (reduce()) {
-         parts.push({ kind: 'ring', x, y, color: c, t0: now, life: 420, r0: 4, r1: 26, w: 2, flat: 1 });
-      } else {
-         parts.push({ kind: 'flash', x, y, color: c, t0: now, life: 220, r: 46 * power });
-         // a pulsar: shock rings in the colour you clicked
-         for (let i = 0; i < 3; i++) parts.push({ kind: 'ring', x, y, color: i === 1 ? '#E8FFF4' : c, t0: now + i * 95, life: 680, r0: 3, r1: (60 + i * 26) * power, w: 3 - i * 0.7 });
-         const n = 1 + ((Math.random() * 2) | 0) + (power > 1 ? 2 : 0);
-         const off = Math.random() * Math.PI * 2;
-         for (let i = 0; i < n; i++) parts.push(bolt(x, y, off + (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.6, (70 + Math.random() * 60) * power, c));
-         // leaves shaken loose
-         for (let i = 0; i < 6 * power; i++) {
-            const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, v = 0.06 + Math.random() * 0.16;
-            parts.push({ kind: 'leaf', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: Math.random() * 6.3, spin: (Math.random() - 0.5) * 0.012, s: 4 + Math.random() * 4,
-               color: Math.random() < 0.5 ? c : ['#2FD27A', '#3DDC97', '#B5E853'][(Math.random() * 3) | 0], t0: now, life: 900 + Math.random() * 500, sway: Math.random() * 6 });
-         }
-         for (let i = 0; i < 6 * power; i++) {
-            const a = Math.random() * Math.PI * 2, v = 0.08 + Math.random() * 0.2;
-            parts.push({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: Math.random() < 0.4 ? '#D9F36B' : c, t0: now, life: 520 + Math.random() * 300 });
-         }
+      if (reduce()) { ring(x, y, c, 36, { life: 460, w: 2 }); go(); return; }
+      flash(x, y, '#FFF4DC', 70 * power, 300);
+      ring(x, y, c, 150 * power, { flat: 0.32, w: 4, life: 760 });
+      ring(x, y, '#FFD36B', 210 * power, { flat: 0.3, w: 2, life: 900, delay: 80 });
+      sparks(x, y, Math.round(34 * power), { spread: 2.6, speed: [0.25, 0.7], grav: 0.0011, life: [600, 1100], color: c });
+      for (let i = 0; i < 2; i++) add(Object.assign({ kind: 'bolt', color: c, life: 300 }, boltPts(x, y, Math.PI + i * Math.PI + rand(-0.4, 0.4), rand(90, 150) * power, 0.8)));
+      go();
+   }
+
+   // a card's spell, by element
+   function cast(x, y, element, color, power = 1) {
+      const c = color || HOT[3];
+      ensureCanvas();
+      if (reduce()) { ring(x, y, c, 40, { life: 480, w: 2 }); go(); return; }
+      const P = power;
+      flash(x, y, c, 60 * P, 320);
+      if (element === 'fire') {
+         for (let i = 0; i < 34 * P; i++) add({ kind: 'flame', x: x + rand(-24, 24) * P, y: y + rand(-6, 14), vx: rand(-0.04, 0.04), vy: -rand(0.08, 0.22), s: rand(5, 13) * P, p: Math.random() * 7, life: rand(600, 1100), t0: performance.now() + rand(0, 220) });
+         ring(x, y, '#FF4A1C', 120 * P, { w: 3 });
+         sparks(x, y, 16 * P, { speed: [0.1, 0.3], grav: -0.0002 });
+      } else if (element === 'lightning') {
+         for (let i = 0; i < 6; i++) add(Object.assign({ kind: 'bolt', color: i % 2 ? '#FFF4DC' : c, life: 420, t0: performance.now() + i * 40 }, boltPts(x, y, (i / 6) * Math.PI * 2 + rand(-0.3, 0.3), rand(120, 190) * P)));
+         ring(x, y, c, 150 * P, { w: 2.5 });
+         ring(x, y, '#FFF4DC', 90 * P, { w: 2, delay: 60 });
+      } else if (element === 'frost') {
+         for (let i = 0; i < 18 * P; i++) { const a = (i / (18 * P)) * Math.PI * 2 + rand(-0.12, 0.12), v = rand(0.14, 0.34); add({ kind: 'shard', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a, s: rand(6, 14) * P, life: rand(600, 900), color: i % 3 ? '#BFF6F0' : c }); }
+         add({ kind: 'hex', x, y, color: '#BFF6F0', r1: 110 * P, life: 760 });
+      } else if (element === 'arcane') {
+         add({ kind: 'circle', x, y, color: c, r: 74 * P, life: 1100 });
+         add({ kind: 'circle', x, y, color: '#E9DCFF', r: 52 * P, life: 1000, rev: true });
+         for (let i = 0; i < 10; i++) add({ kind: 'orbit', x, y, a: (i / 10) * Math.PI * 2, r0: 18 * P, r1: 120 * P, life: rand(800, 1100), color: i % 2 ? '#C9B6FF' : c });
+      } else if (element === 'earth') {
+         for (let i = 0; i < 16 * P; i++) { const a = -Math.PI / 2 + rand(-1.2, 1.2), v = rand(0.18, 0.42); add({ kind: 'rock', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: Math.random() * 6, spin: rand(-0.01, 0.01), s: rand(4, 10) * P, life: rand(800, 1200), color: Math.random() < 0.5 ? c : '#8A5A3C' }); }
+         ring(x, y + 10, '#C08A5A', 140 * P, { flat: 0.3, w: 3, life: 820 });
+         sparks(x, y, 10 * P, { speed: [0.1, 0.3] });
+      } else {   // wind
+         for (let i = 0; i < 3; i++) add({ kind: 'swirl', x, y, a0: (i / 3) * Math.PI * 2, r1: (100 + i * 22) * P, life: 900 + i * 120, color: i === 1 ? '#E6FFF9' : c });
+         for (let i = 0; i < 14 * P; i++) add({ kind: 'orbit', x, y, a: Math.random() * Math.PI * 2, r0: 10, r1: rand(80, 150) * P, life: rand(700, 1000), color: '#E6FFF9', spin: 2.4 });
       }
-      if (!running) { running = true; requestAnimationFrame(tick); }
+      go();
    }
 
    function tick(now) {
@@ -193,61 +224,68 @@ window.FX = (() => {
       ctx.globalCompositeOperation = 'lighter';
       parts = parts.filter((p) => now - p.t0 < p.life);
       for (const p of parts) {
-         const k = (now - p.t0) / p.life;
+         const t = now - p.t0, k = t / p.life;
          if (k < 0) continue;
+         ctx.globalAlpha = 1;
          if (p.kind === 'ring') {
-            const e = 1 - Math.pow(1 - k, 3);
-            ctx.strokeStyle = p.color;
-            ctx.globalAlpha = (1 - k) * 0.9;
-            ctx.lineWidth = p.w * (1 - k) + 0.4;
-            const rr = p.r0 + (p.r1 - p.r0) * e;
-            ctx.beginPath();
-            ctx.ellipse(p.x, p.y, rr, rr * (p.flat || 1), 0, 0, Math.PI * 2);
-            ctx.stroke();
+            const e = 1 - Math.pow(1 - k, 3), rr = p.r0 + (p.r1 - p.r0) * e;
+            ctx.strokeStyle = p.color; ctx.globalAlpha = (1 - k) * 0.9; ctx.lineWidth = p.w * (1 - k) + 0.4;
+            ctx.beginPath(); ctx.ellipse(p.x, p.y, rr, rr * p.flat, 0, 0, Math.PI * 2); ctx.stroke();
          } else if (p.kind === 'flash') {
             const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
-            g.addColorStop(0, '#FFFFFF');
-            g.addColorStop(0.25, p.color);
-            g.addColorStop(1, 'rgba(0,0,0,0)');
-            ctx.globalAlpha = (1 - k) * 0.55;
-            ctx.fillStyle = g;
-            ctx.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+            g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.25, p.color); g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.globalAlpha = (1 - k) * 0.6; ctx.fillStyle = g; ctx.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
          } else if (p.kind === 'bolt') {
             const flicker = k < 0.5 ? (Math.random() < 0.85 ? 1 : 0.3) : 1 - (k - 0.5) * 2;
-            const draw = (pts, width, color, alpha) => {
+            const line = (pts, width, color, alpha) => {
                if (pts.length < 2) return;
-               ctx.strokeStyle = color;
-               ctx.globalAlpha = alpha * flicker;
-               ctx.lineWidth = width;
-               ctx.lineJoin = 'round';
-               ctx.beginPath();
-               ctx.moveTo(pts[0][0], pts[0][1]);
-               for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-               ctx.stroke();
+               ctx.strokeStyle = color; ctx.globalAlpha = alpha * flicker; ctx.lineWidth = width; ctx.lineJoin = 'round';
+               ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke();
             };
-            draw(p.pts, 6, p.color, 0.35);
-            draw(p.pts, 1.6, '#FFFFFF', 0.95);
-            draw(p.fork, 3.5, p.color, 0.3);
-            draw(p.fork, 1, '#FFFFFF', 0.8);
-         } else if (p.kind === 'leaf') {
-            const t = now - p.t0;
-            const lx = p.x + p.vx * t + Math.sin(t / 160 + p.sway) * 6, ly = p.y + p.vy * t + 0.00016 * t * t;
-            ctx.save();
-            ctx.translate(lx, ly);
-            ctx.rotate(p.rot + p.spin * t);
-            ctx.globalAlpha = (1 - k) * 0.9;
-            ctx.fillStyle = p.color;
-            ctx.beginPath();
-            ctx.moveTo(-p.s, 0);
-            ctx.quadraticCurveTo(0, -p.s * 0.75, p.s, 0);
-            ctx.quadraticCurveTo(0, p.s * 0.75, -p.s, 0);
-            ctx.fill();
-            ctx.restore();
+            line(p.pts, 6, p.color, 0.35); line(p.pts, 1.6, '#FFFFFF', 0.95); line(p.fork, 3.5, p.color, 0.3); line(p.fork, 1, '#FFFFFF', 0.8);
          } else if (p.kind === 'spark') {
-            const t = now - p.t0;
-            ctx.globalAlpha = 1 - k;
-            ctx.fillStyle = p.color;
-            ctx.fillRect(p.x + p.vx * t - 1, p.y + p.vy * t + 0.00012 * t * t - 1, 2, 2);
+            // a streak along its path, cooling from white to orange as it falls
+            const x = p.x + p.vx * t, y = p.y + p.vy * t + p.grav * t * t;
+            const vx = p.vx, vy = p.vy + 2 * p.grav * t;
+            ctx.strokeStyle = k < 0.3 ? '#FFF4DC' : p.color; ctx.globalAlpha = 1 - k; ctx.lineWidth = 1.6 * (1 - k) + 0.5; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - vx * 26, y - vy * 26); ctx.stroke();
+         } else if (p.kind === 'flame') {
+            const x = p.x + p.vx * t + Math.sin(t / 90 + p.p) * 4, y = p.y + p.vy * t, s = p.s * (1 - k * 0.7);
+            const g = ctx.createRadialGradient(x, y, 0, x, y, s);
+            const col = k < 0.25 ? '255,236,170' : k < 0.55 ? '255,150,40' : '255,70,28';
+            g.addColorStop(0, `rgba(${col},${(1 - k) * 0.9})`); g.addColorStop(1, `rgba(${col},0)`);
+            ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, s * 0.7, s, 0, 0, Math.PI * 2); ctx.fill();
+         } else if (p.kind === 'shard') {
+            const x = p.x + p.vx * t, y = p.y + p.vy * t;
+            ctx.save(); ctx.translate(x, y); ctx.rotate(p.a); ctx.globalAlpha = 1 - k; ctx.fillStyle = p.color;
+            ctx.beginPath(); ctx.moveTo(p.s, 0); ctx.lineTo(0, p.s * 0.22); ctx.lineTo(-p.s * 0.5, 0); ctx.lineTo(0, -p.s * 0.22); ctx.closePath(); ctx.fill(); ctx.restore();
+         } else if (p.kind === 'hex') {
+            const rr = p.r1 * (1 - Math.pow(1 - k, 3));
+            ctx.strokeStyle = p.color; ctx.globalAlpha = (1 - k) * 0.85; ctx.lineWidth = 2;
+            ctx.beginPath(); for (let i = 0; i <= 6; i++) { const a = i * Math.PI / 3 + k; ctx[i ? 'lineTo' : 'moveTo'](p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr); } ctx.stroke();
+         } else if (p.kind === 'circle') {
+            // a magic circle: a ring of rune ticks that turns as it fades
+            const rr = p.r * (0.6 + 0.4 * (1 - Math.pow(1 - Math.min(1, k * 2), 3))), turn = (p.rev ? -1 : 1) * k * 2.2;
+            ctx.strokeStyle = p.color; ctx.globalAlpha = k < 0.7 ? 0.9 : (1 - k) / 0.3 * 0.9; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(p.x, p.y, rr * 0.86, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath();
+            for (let i = 0; i < 24; i++) { const a = turn + (i / 24) * Math.PI * 2, r2 = i % 3 ? rr * 0.92 : rr * 0.8; ctx.moveTo(p.x + Math.cos(a) * rr * 0.86, p.y + Math.sin(a) * rr * 0.86); ctx.lineTo(p.x + Math.cos(a) * r2, p.y + Math.sin(a) * r2); }
+            ctx.stroke();
+         } else if (p.kind === 'orbit') {
+            const e = 1 - Math.pow(1 - k, 2), r = p.r0 + (p.r1 - p.r0) * e, a = p.a + e * (p.spin || 3.2);
+            const x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
+            ctx.fillStyle = p.color; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(x, y, 2.2 * (1 - k) + 0.6, 0, Math.PI * 2); ctx.fill();
+         } else if (p.kind === 'rock') {
+            const x = p.x + p.vx * t, y = p.y + p.vy * t + 0.0009 * t * t;
+            ctx.save(); ctx.translate(x, y); ctx.rotate(p.rot + p.spin * t); ctx.globalAlpha = 1 - k * k; ctx.fillStyle = p.color;
+            ctx.beginPath(); ctx.moveTo(-p.s, -p.s * 0.3); ctx.lineTo(-p.s * 0.2, -p.s); ctx.lineTo(p.s, -p.s * 0.4); ctx.lineTo(p.s * 0.6, p.s * 0.8); ctx.lineTo(-p.s * 0.6, p.s * 0.7); ctx.closePath(); ctx.fill(); ctx.restore();
+         } else if (p.kind === 'swirl') {
+            const e = 1 - Math.pow(1 - k, 2);
+            ctx.strokeStyle = p.color; ctx.globalAlpha = (1 - k) * 0.85; ctx.lineWidth = 2.4 * (1 - k) + 0.6; ctx.lineCap = 'round';
+            ctx.beginPath();
+            for (let i = 0; i <= 28; i++) { const f = i / 28, a = p.a0 + e * 4 + f * 3.4, r = p.r1 * e * f; ctx[i ? 'lineTo' : 'moveTo'](p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); }
+            ctx.stroke();
          }
       }
       ctx.globalAlpha = 1;
@@ -256,14 +294,14 @@ window.FX = (() => {
       else { running = false; ctx.clearRect(0, 0, fx.width, fx.height); }
    }
 
-   // the colour of what was clicked: its role, its --c, or a palette colour
+   // the colour of what was clicked: its role, its --c, or forge orange
    function colorOf(el) {
       const tok = el.closest('[data-role]');
       if (tok && ROLE[tok.dataset.role]) return ROLE[tok.dataset.role];
       const m = (el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className || '').match(/\br-(prog|sub|flag|val|arg|op)\b/);
       if (m) return ROLE[m[1]];
       const c = getComputedStyle(el).getPropertyValue('--c').trim();
-      return c || null;
+      return c && !c.startsWith('var(') ? c : null;
    }
 
    function init() {
@@ -274,9 +312,9 @@ window.FX = (() => {
          if (!el || el.disabled) return;
          let x = e.clientX, y = e.clientY;
          if (!x && !y) { const r = el.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top + r.height / 2; } // keyboard
-         burst(x, y, colorOf(el), el.classList.contains('fx-big') ? 1.5 : 1);
+         burst(x, y, colorOf(el), el.classList.contains('fx-big') ? 1.4 : 1);
       }, true);
    }
 
-   return { init, burst, weather, ROLE };
+   return { init, burst, strike, cast, weather, ROLE };
 })();
