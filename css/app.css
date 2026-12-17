@@ -1,13 +1,3 @@
-/*
- * Command Galaxy
- * VOICE   playful mission control: nerdy, confident, never stuffy
- * IDEA    a star atlas and a spectrograph: commands are stars, options orbit as planets,
- *         and every command line splits into colours like light through a prism
- * PICTURE the live decoder at the top, then the two-galaxy star map
- * COLOUR  deep space #03080A; role colours orange, yellow, green, teal, violet, pink
- * TYPE    Orbitron for titles, Exo 2 for reading, JetBrains Mono for anything you type
- */
-
 @font-face { font-family: 'Orbitron'; src: url('../fonts/orbitron.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
 @font-face { font-family: 'Exo 2'; src: url('../fonts/exo-2.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: 'JetBrains Mono'; src: url('../fonts/jetbrains-mono.woff2') format('woff2'); font-weight: 100 800; font-display: swap; }
