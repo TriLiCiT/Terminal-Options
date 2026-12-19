@@ -1,4 +1,4 @@
-/* Spell Forge (Command Galaxy): Android app only.
+/* Terminal / GIT Journey (Command Galaxy): Android app only.
  * In the Android app (built with Capacitor), the phone's Back button first closes whatever is open
  * (the Play window, the search, a menu, a card's spellbook page, a flipped card), then steps back,
  * then leaves the app.

@@ -1,4 +1,4 @@
-# Spell Forge (Command Galaxy)
+# Terminal / GIT Journey (Command Galaxy)
 
 An interactive guide to Linux, Arch, WSL and Git commands, built as a deck of spell cards forged in a volcano. Every command is a collectible holo card. Every command line can be split into colour-coded parts, and each part is explained. Embers rise off the lava, every click strikes sparks, and opening a card casts its spell.
 

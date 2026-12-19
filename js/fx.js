@@ -1,5 +1,5 @@
 /*
- * Spell Forge: effects
+ * Terminal / GIT Journey: effects
  * ----------------------------------------------------------------------
  *   - the forge behind the whole app: embers rise from the lava (they lean toward your
  *     pointer), and now and then a gust throws up a whole flurry of them

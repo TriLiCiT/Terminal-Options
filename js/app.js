@@ -1,5 +1,5 @@
 /*
- * Spell Forge (Command Galaxy): the app
+ * Terminal / GIT Journey (Command Galaxy): the app
  * ----------------------------------------------------------------------
  * Wires everything together: the featured card, the anvil (decoder) and its runes, the
  * collection binder of spell cards, each card's spellbook page (the drawer) and the games. No inline scripts or handlers anywhere, so it runs under a strict

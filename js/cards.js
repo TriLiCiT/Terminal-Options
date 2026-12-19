@@ -1,5 +1,5 @@
 /*
- * Spell Forge: the spell cards
+ * Terminal / GIT Journey: the spell cards
  * ----------------------------------------------------------------------
  * Every command is a collectible card. Its family gives it an element (fire, lightning,
  * frost, arcane, earth or wind), how often you'd use it gives it a rarity, and its art is
