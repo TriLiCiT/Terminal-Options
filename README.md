@@ -1,13 +1,18 @@
 # Command Galaxy
 
-An interactive guide to Linux, Arch, WSL and Git commands. Every command line is split into colour-coded parts, and each part is explained. There's also a zoomable star map and two games.
+An interactive guide to Linux, Arch, WSL and Git commands. Every command line is split into colour-coded parts, and each part is explained. This version is a jungle at night where everything glows: commands hang as blooms on vines, spores drift up the screen, and every click strikes lightning.
 
-- **Decoder:** type any command and watch it split into colours. Hover a part (or tap it on a phone) and its explanation lights up in the same colour. Click a command, option or operator to open its page.
-- **Star map:** the map has two galaxies, Terminal and Git. Each family of commands is a constellation, and the brighter the star, the more often you'll use that command. Zoom in and green moons appear: those are the command's options. Click a star and its options orbit it as planets you can click.
-- **Guide:** every command has an in-depth explanation, a real-life use and a colour-decoded example. Option cards show a one-line summary, and you open one for its deep dive: the full explanation, a decoded example and a real use. Expand all opens every card at once, and the app remembers your choice. Search the guide, filter it by how often you'd use each command, and mark commands as learned to light up their stars on the map.
+The page scrolls from top to bottom: the decoder and its colour key, the jungle map, then the field guide.
+
+- **Decoder:** type any command, or pick one from the Examples menu, and watch it split into colours. Hover a part (or tap it on a phone) and its explanation lights up in the same colour. Click a command, option or operator to open its page. The colour key is a seven-petal flower beside the decoder (on narrower screens it folds into a slim strip of seven glowing pills): point at a colour to light it up in the decoder, click it to keep it lit.
+- **Jungle map:** two canopy vines, Terminal on top and Git below. Every family of commands hangs down as a vine (big families split into strands), and each command glows on it as a bloom: everyday commands near the canopy and brightest, deep ones down at the tips. Zoom in and tiny green buds appear: a command's options. Tap a bloom and its options sprout around it; tap one to read its full explanation right on the map.
+- **Field guide:** big neon cards for every command, grouped by family, with a light trail that runs round a card when you point at it. Search, use the Show menu to filter by how often you'd use a command, jump straight to a family from the Families menu, and mark commands as learned to light up their blooms. Each command's page slides out from the side, with chips at the top to jump to its overview, real-life use, example, options and pro tip.
+- **Search everything:** press `/` or `Ctrl K` (or the Search button) for a palette that finds commands and options together. Try `rebase`, `-r`, or a command with an option like `tar -x`. Arrow keys move, Enter opens.
+- **Quick menu:** the glowing button in the corner blooms into Surprise me, Search, Play, jump to the Terminal or Git vine, and spores on or off.
 - **Deep dives everywhere:** in every colour key, in the decoder and in the examples, parts that have a full explanation get a Deep dive button. Stacked letters like `-czvf` get one explanation per letter.
-- **Planet pop-outs:** on the star map, clicking a planet opens that option's full explanation right on the map. Step through the planets with the arrows, or open the option in the guide. On phones it slides up from the bottom.
 - **Play:** "Decode it" hides the colours, and you click the part a question asks for. In "Which command?" you read a real-life story with the command's name hidden, then pick the command.
+
+Every click fires a pulsar, a lightning strike and a few leaves in the colour of what you clicked. With reduced motion turned on in your system settings, the effects calm down to one soft ring and the spores stand still.
 
 ## The colour key
 
@@ -27,7 +32,7 @@ An interactive guide to Linux, Arch, WSL and Git commands. Every command line is
 Terminal-Options/
 ├── index.html          the page (no inline scripts)
 ├── css/app.css         all styles
-├── fonts/              Orbitron, Exo 2, JetBrains Mono (self-hosted, with licences)
+├── fonts/              Fraunces, Figtree, JetBrains Mono (self-hosted, with licences)
 └── js/
     ├── shell-data.js   68 terminal commands and their options
     ├── shell-about.js  an in-depth explanation for every terminal command
@@ -37,9 +42,9 @@ Terminal-Options/
     ├── git-options.js  Git options, actions and argument hints
     ├── git-options-deep.js  an in-depth explanation for every Git option
     ├── anatomy.js      the colour-coding engine
-    ├── fx.js           starfield, pulsars and lightning on every click
-    ├── galaxy.js       the star map
-    ├── app.js          decoder, guide, drawer, games
+    ├── fx.js           spores, fireflies, and the pulsar, lightning and leaves on every click
+    ├── galaxy.js       the jungle map
+    ├── app.js          decoder, map, field guide, command page, search, quick menu, games
     └── native.js       Android app only: the Back button (does nothing on the web)
 ```
 

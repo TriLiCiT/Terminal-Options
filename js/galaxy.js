@@ -1,13 +1,14 @@
 /*
- * Command Galaxy: the star map
+ * Command Galaxy: the jungle map
  * ----------------------------------------------------------------------
- * Two galaxies on one zoomable map: Terminal and Git.
- *   - every command is a star, sized by how often you'll use it
- *   - stars are coloured by their anatomy role: commands orange, Git subcommands yellow,
+ * Two canopy vines on one zoomable map: Terminal on top, Git below.
+ *   - every family of commands hangs from its canopy as a vine (big families split into strands)
+ *   - every command glows on its vine as a bloom, sized by how often you'll use it:
+ *     everyday blooms hang near the canopy, deep ones down at the tips
+ *   - blooms are coloured by their anatomy role: commands orange, Git subcommands yellow,
  *     shell operators pink (the same colours as the colour-coded anatomy)
- *   - each family is a constellation, joined by its own constellation lines
- *   - zoom in and every star grows tiny green moons: its options
- *   - select a star and its options orbit as labelled planets
+ *   - zoom in and every bloom grows tiny green buds: its options
+ *   - select a bloom and its options sprout around it, labelled
  *
  *   Galaxy.build(svg, stops, galaxies)  draw everything, returns lookups
  *   Galaxy.zoomable(svg, options)       pan, pinch and zoom by moving the viewBox
@@ -16,9 +17,9 @@ window.Galaxy = (() => {
    'use strict';
 
    const NS = 'http://www.w3.org/2000/svg';
-   const GOLDEN = Math.PI * (3 - Math.sqrt(5));
    const R_STAR = { everyday: 11, handy: 7.5, deep: 5 };
-   const STEP = 62;                    // spacing between stars in a constellation
+   // jungle geometry, in map units
+   const J = { strandMax: 16, step: 38, strandGap: 150, familyGap: 64, rowGap: 280, firstPod: 58, sway: 9 };
    const ROLE_COLOR = { prog: '#FF7A1A', sub: '#FACC15', op: '#FF4D8D', flag: '#2FD27A', val: '#19E3D0', arg: '#A78BFA' };
 
    const el = (tag, attrs, parent) => {
@@ -34,60 +35,10 @@ window.Galaxy = (() => {
       stops.forEach(([o, c, a]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a === undefined ? 1 : a }, g));
    }
 
-   // galaxy dust: thousands of faint stars along spiral arms, painted once on a canvas
-   function dust(radius, palette, seed) {
-      const size = 1600;
-      const c = document.createElement('canvas');
-      c.width = c.height = size;
-      const ctx = c.getContext('2d');
-      let s = seed;
-      const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-      const cx = size / 2;
-      const glow = ctx.createRadialGradient(cx, cx, 0, cx, cx, cx);
-      glow.addColorStop(0, palette[0] + '55');
-      glow.addColorStop(0.22, palette[1] + '22');
-      glow.addColorStop(0.6, palette[2] + '0d');
-      glow.addColorStop(1, '#00000000');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, size, size);
-      for (let i = 0; i < 9000; i++) {
-         const arm = i % 3;
-         const t = Math.pow(rnd(), 0.75);
-         const ang = arm * (Math.PI * 2 / 3) + t * 5.2 + (rnd() - 0.5) * 0.9 * (1 - t * 0.5);
-         const r = t * cx * 0.96 + (rnd() - 0.5) * 30;
-         const x = cx + Math.cos(ang) * r, y = cx + Math.sin(ang) * r;
-         const a = (0.12 + rnd() * 0.55) * (1 - t * 0.55);
-         ctx.fillStyle = rnd() < 0.82 ? `rgba(255,255,255,${a})` : palette[(rnd() * palette.length) | 0] + Math.round(a * 255).toString(16).padStart(2, '0');
-         const d = rnd() < 0.96 ? 0.8 + rnd() * 1.1 : 1.8 + rnd() * 2;
-         ctx.beginPath();
-         ctx.arc(x, y, d, 0, Math.PI * 2);
-         ctx.fill();
-      }
-      return c.toDataURL('image/png');
-   }
-
-   // minimum spanning tree: natural-looking constellation lines
-   function mst(points) {
-      const n = points.length;
-      if (n < 2) return [];
-      const inTree = new Array(n).fill(false);
-      const dist = new Array(n).fill(Infinity);
-      const from = new Array(n).fill(-1);
-      dist[0] = 0;
-      const edges = [];
-      for (let k = 0; k < n; k++) {
-         let u = -1;
-         for (let i = 0; i < n; i++) if (!inTree[i] && (u < 0 || dist[i] < dist[u])) u = i;
-         inTree[u] = true;
-         if (from[u] >= 0) edges.push([from[u], u]);
-         for (let v = 0; v < n; v++) {
-            if (inTree[v]) continue;
-            const d = Math.hypot(points[u].x - points[v].x, points[u].y - points[v].y);
-            if (d < dist[v]) { dist[v] = d; from[v] = u; }
-         }
-      }
-      return edges;
-   }
+   // a seeded random, so the jungle grows the same way every time
+   const seeded = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+   const LEAF = 'M0 0C6-9 20-12 30-6C36-2 36 4 30 7C20 12 6 9 0 0Z';
+   const BIGLEAF = 'M0 0C40-70 150-120 260-70C320-40 340 20 300 70C240 140 110 130 30 60C14 44 6 24 0 0Z';
 
    function build(svg, stops, galaxies) {
       svg.textContent = '';
@@ -97,143 +48,174 @@ window.Galaxy = (() => {
          gradient(defs, 'gl-' + r, [['0%', LIGHT[r], 0.9], ['30%', ROLE_COLOR[r], 0.35], ['100%', ROLE_COLOR[r], 0]]);
          gradient(defs, 'co-' + r, [['0%', '#FFFFFF'], ['45%', LIGHT[r]], ['100%', ROLE_COLOR[r]]]);
       });
-      const nebulaIds = new Map();
-      const nebula = (color) => {
-         if (!nebulaIds.has(color)) {
-            const id = 'neb' + nebulaIds.size;
-            gradient(defs, id, [['0%', color, 0.2], ['55%', color, 0.07], ['100%', color, 0]]);
-            nebulaIds.set(color, id);
+      const hazeIds = new Map();
+      const haze = (color) => {
+         if (!hazeIds.has(color)) {
+            const id = 'neb' + hazeIds.size;
+            gradient(defs, id, [['0%', color, 0.16], ['60%', color, 0.05], ['100%', color, 0]]);
+            hazeIds.set(color, id);
          }
-         return nebulaIds.get(color);
+         return hazeIds.get(color);
       };
 
       const L = {};
       ['dust', 'bridge', 'nebula', 'lines', 'cores', 'stars', 'labels', 'system'].forEach((k) => { L[k] = el('g', { class: 'g-' + k }, svg); });
 
-      /* ---- layout each galaxy around its core ---- */
-      const layouts = galaxies.map((gal) => {
-         const groups = gal.lines.map((line) => {
-            const own = stops.filter((s) => s.galaxy === gal.key && s.lineId === line.id)
-               .sort((a, b) => ['everyday', 'handy', 'deep'].indexOf(a.level) - ['everyday', 'handy', 'deep'].indexOf(b.level));
-            return { line, own, cr: STEP * Math.sqrt(own.length) + 54 };
-         }).filter((g) => g.own.length);
-         const gap = 70;
-         const span = groups.reduce((n, g) => n + g.cr * 2 + gap, 0);
-         const R = Math.max(620, span / (Math.PI * 2));
-         const maxCr = Math.max(...groups.map((g) => g.cr));
-         return { gal, groups, R, radius: R + maxCr + 110, span, gap };
-      });
-      const sep = 300;
-      const totalW = layouts.reduce((n, l) => n + l.radius * 2, 0) + sep * (layouts.length - 1);
-      let x0 = -totalW / 2;
-      layouts.forEach((l) => { l.cx = x0 + l.radius; l.cy = 0; x0 += l.radius * 2 + sep; });
-
       const nodes = new Map();
       const clusters = new Map();
       const galaxyInfo = {};
+      const rnd = seeded(7);
+      let rowY = 0;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      const grow = (x0, y0, x1, y1) => { minX = Math.min(minX, x0); minY = Math.min(minY, y0); maxX = Math.max(maxX, x1); maxY = Math.max(maxY, y1); };
+      const cores = [];
 
-      layouts.forEach((lay, gi) => {
-         const { gal, groups, R } = lay;
-         galaxyInfo[gal.key] = { x: lay.cx, y: lay.cy, r: lay.radius, title: gal.title };
+      galaxies.forEach((gal, gi) => {
+         // families, everyday commands first; big families split into strands, dealt like cards
+         // so every strand starts with its everyday blooms near the canopy
+         const fams = gal.lines.map((line) => {
+            const own = stops.filter((s) => s.galaxy === gal.key && s.lineId === line.id)
+               .sort((a, b) => ['everyday', 'handy', 'deep'].indexOf(a.level) - ['everyday', 'handy', 'deep'].indexOf(b.level));
+            const n = Math.max(1, Math.ceil(own.length / J.strandMax));
+            const strands = Array.from({ length: n }, () => []);
+            own.forEach((s, i) => strands[i % n].push(s));
+            return { line, own, strands };
+         }).filter((f) => f.own.length);
 
-         // spiral dust and the core
-         const img = el('image', {
-            href: dust(lay.radius, gal.palette, 7 + gi * 101),
-            x: f(lay.cx - lay.radius), y: f(lay.cy - lay.radius),
-            width: f(lay.radius * 2), height: f(lay.radius * 2),
-            class: 'dust', preserveAspectRatio: 'none',
-         }, L.dust);
-         img.style.setProperty('--spin', gi ? '-1' : '1');
+         const phase = gi * 1.7;
+         const canopyY = (x) => rowY + Math.sin(x / 170 + phase) * 16;        // the canopy vine's gentle wave
+         let x = 0, rowBottom = rowY;
+         const famLay = fams.map((fam) => {
+            const xs = fam.strands.map((_, i) => x + i * J.strandGap);
+            x += fam.strands.length * J.strandGap + J.familyGap;
+            return { fam, xs };
+         });
+         const rowX1 = x - J.familyGap - J.strandGap + 40;
+         const coreX = -170;
 
+         // the canopy vine itself, growing out of a glowing heart on the left
+         const pts = [];
+         for (let px = coreX; px <= rowX1 + 60; px += 24) pts.push(`${f(px)} ${f(canopyY(px))}`);
+         const dCanopy = 'M' + pts.join('L');
+         el('path', { class: 'canopy-glow', d: dCanopy, style: `--c:${gal.coreColor}` }, L.lines);
+         el('path', { class: 'canopy-vine', d: dCanopy, style: `--c:${gal.coreColor}` }, L.lines);
+         for (let px = coreX + 60; px <= rowX1; px += 90 + rnd() * 60) {
+            const up = rnd() < 0.5;
+            el('path', { class: 'vleaf big', d: LEAF, transform: `translate(${f(px)} ${f(canopyY(px))}) rotate(${f(up ? -40 - rnd() * 50 : 20 + rnd() * 60)}) scale(${f(1.3 + rnd() * 0.9)})`, style: `--c:${gal.coreColor}` }, L.nebula);
+         }
+
+         famLay.forEach(({ fam, xs }, k) => {
+            const key = `${gal.key}:${fam.line.code}`;
+            const color = fam.line.nebula || gal.coreColor;
+            let famBottom = rowY;
+            fam.strands.forEach((list, si) => {
+               const ax = xs[si], ay = canopyY(ax);
+               const swayPh = rnd() * 6;
+               const vx = (y) => ax + Math.sin((y - ay) / 95 + swayPh) * J.sway;
+               const end = ay + J.firstPod + (list.length - 1) * J.step + 34;
+               famBottom = Math.max(famBottom, end + 30);
+               // the hanging vine, with a little curl at its tip
+               const vp = [];
+               for (let y = ay; y <= end; y += 16) vp.push(`${f(vx(y))} ${f(y)}`);
+               const tx = vx(end);
+               const d = 'M' + vp.join('L') + `Q${f(tx + 14)} ${f(end + 18)} ${f(tx + 4)} ${f(end + 26)}Q${f(tx - 8)} ${f(end + 30)} ${f(tx - 4)} ${f(end + 20)}`;
+               const glow = el('path', { class: 'c-line strand-glow', d, 'data-key': key }, L.lines);
+               glow.style.setProperty('--c', color);
+               const ln = el('path', { class: 'c-line strand', d, 'data-key': key }, L.lines);
+               ln.style.setProperty('--c', color);
+
+               list.forEach((s, i) => {
+                  const y = ay + J.firstPod + i * J.step;
+                  const side = i % 2 ? 1 : -1;
+                  const px = vx(y) + side * 9, py = y;
+                  const R0 = R_STAR[s.level];
+                  const role = s.role;
+                  // a short stem from the vine, and a leaf on the other side every so often
+                  const stem = el('path', { class: 'c-line stem', d: `M${f(vx(y - 8))} ${f(y - 8)}Q${f(vx(y) + side * 2)} ${f(y - 4)} ${f(px)} ${f(py)}`, 'data-key': key }, L.lines);
+                  stem.style.setProperty('--c', color);
+                  if (i % 2 === 0) el('path', { class: 'vleaf', d: LEAF, transform: `translate(${f(vx(y + 16))} ${f(y + 16)}) rotate(${f(side > 0 ? 160 + rnd() * 30 : -10 - rnd() * 30)}) scale(${f(0.7 + rnd() * 0.4)})`, style: `--c:${color}` }, L.nebula);
+
+                  const g = el('g', { class: `star lv-${s.level} r-${role}`, 'data-id': s.id, 'data-key': key, style: `--fd:${(rnd() * 4.5).toFixed(2)}` }, L.stars);
+                  g.style.setProperty('--c', ROLE_COLOR[role]);
+                  el('circle', { class: 'glow', cx: f(px), cy: f(py), r: f(R0 * 3.4), fill: `url(#gl-${role})` }, g);
+                  if (s.level === 'everyday') {
+                     // everyday commands bloom: five glowing petals
+                     const pet = el('g', { class: 'petals', transform: `translate(${f(px)} ${f(py)}) rotate(${f(rnd() * 72)})` }, g);
+                     for (let q = 0; q < 5; q++) el('ellipse', { cx: 0, cy: f(-R0 * 1.25), rx: f(R0 * 0.62), ry: f(R0 * 1.05), transform: `rotate(${q * 72})` }, pet);
+                  }
+                  el('circle', { class: 'body', cx: f(px), cy: f(py), r: R0, fill: `url(#co-${role})` }, g);
+                  if (s.options.length) {
+                     const mg = el('g', { class: 'moons' }, g);
+                     const mr = R0 + 11;
+                     el('circle', { class: 'moon-orbit', cx: f(px), cy: f(py), r: mr }, mg);
+                     s.options.slice(0, 12).forEach((o, oi, arr) => {
+                        const t = -Math.PI / 2 + (oi / arr.length) * Math.PI * 2;
+                        const m = el('circle', { class: 'moon', cx: f(px + Math.cos(t) * mr), cy: f(py + Math.sin(t) * mr), r: 2.1 }, mg);
+                        m.style.setProperty('--m', ROLE_COLOR[o.role] || ROLE_COLOR.flag);
+                     });
+                  }
+                  el('circle', { class: 'learned-ring', cx: f(px), cy: f(py), r: f(R0 + 5) }, g);
+                  el('circle', { class: 'hit', cx: f(px), cy: f(py), r: f(Math.max(16, R0 * 2)) }, g);
+                  const lab = el('text', { class: 'star-label', x: f(px + R0 + 7), y: f(py) }, g);
+                  lab.textContent = s.label || s.name;
+                  nodes.set(s.id, { g, x: px, y: py, R: R0, stop: s, key });
+               });
+            });
+
+            // the family's name hangs just under the canopy, its haze glows behind the vines
+            const fx0 = xs[0] - 50, fx1 = xs[xs.length - 1] + 110;
+            const fcx = (fx0 + fx1) / 2, fcy = (rowY + famBottom) / 2;
+            el('ellipse', { class: 'nebula', cx: f(fcx), cy: f(fcy + 20), rx: f((fx1 - fx0) / 2 + 30), ry: f((famBottom - rowY) / 2 + 40), fill: `url(#${haze(color)})` }, L.nebula);
+            // a signpost above the canopy, tilted so neighbours never collide
+            const lx = xs[0] - 6, ly = canopyY(xs[0]) - 18;
+            const cl = el('text', { class: 'const-label', x: f(lx), y: f(ly), transform: `rotate(-32 ${f(lx)} ${f(ly)})`, 'data-key': key }, L.labels);
+            cl.style.setProperty('--c', color);
+            cl.textContent = fam.line.short || fam.line.name;
+            clusters.set(key, { key, galaxy: gal.key, line: fam.line, cx: fcx, cy: fcy, cr: Math.max((fx1 - fx0) / 2, (famBottom - rowY) / 2) + 20, ids: fam.own.map((s) => s.id) });
+            rowBottom = Math.max(rowBottom, famBottom);
+         });
+
+         // the glowing heart the canopy grows from, and the row's name above it
          const core = el('g', { class: 'core', 'data-galaxy': gal.key, tabindex: -1 }, L.cores);
          core.style.setProperty('--c', gal.coreColor);
-         el('circle', { class: 'core-glow', cx: f(lay.cx), cy: f(lay.cy), r: 210, fill: `url(#${gal.coreGlow})` }, core);
-         el('circle', { class: 'core-ring', cx: f(lay.cx), cy: f(lay.cy), r: 92 }, core);
-         el('circle', { class: 'core-star', cx: f(lay.cx), cy: f(lay.cy), r: 34, fill: `url(#${gal.coreFill})` }, core);
-         const ct = el('text', { class: 'core-label', x: f(lay.cx), y: f(lay.cy + 70) }, core);
+         const cy0 = canopyY(coreX);
+         el('circle', { class: 'core-glow', cx: f(coreX), cy: f(cy0), r: 150, fill: `url(#${gal.coreGlow})` }, core);
+         el('circle', { class: 'core-ring', cx: f(coreX), cy: f(cy0), r: 62 }, core);
+         el('circle', { class: 'core-star', cx: f(coreX), cy: f(cy0), r: 28, fill: `url(#${gal.coreFill})` }, core);
+         const ct = el('text', { class: 'core-label', x: f(coreX - 40), y: f(cy0 + 8) }, core);
          ct.textContent = gal.coreLabel;
-         const title = el('text', { class: 'galaxy-title', x: f(lay.cx), y: f(lay.cy - lay.radius - 30), 'data-galaxy': gal.key }, L.labels);
+         const title = el('text', { class: 'galaxy-title', x: f(coreX - 100), y: f(cy0 - 46), 'data-galaxy': gal.key }, L.labels);
          title.textContent = gal.title;
+         cores.push({ x: coreX, y: cy0 });
 
-         let angle = -Math.PI / 2;
-         groups.forEach((grp, k) => {
-            const share = ((grp.cr * 2 + lay.gap) / lay.span) * Math.PI * 2;
-            const a = angle + share / 2;
-            angle += share;
-            const ccx = lay.cx + Math.cos(a) * R;
-            const ccy = lay.cy + Math.sin(a) * R;
-            const key = `${gal.key}:${grp.line.code}`;
-
-            el('circle', { class: 'nebula', cx: f(ccx), cy: f(ccy), r: f(grp.cr * 1.35), fill: `url(#${nebula(grp.line.nebula || gal.coreColor)})` }, L.nebula);
-            // faint arm from the core to each constellation
-            el('path', { class: 'arm', d: `M${f(lay.cx)} ${f(lay.cy)}Q${f(lay.cx + Math.cos(a - 0.35) * R * 0.55)} ${f(lay.cy + Math.sin(a - 0.35) * R * 0.55)} ${f(ccx)} ${f(ccy)}` }, L.nebula);
-
-            const pts = grp.own.map((s, i) => {
-               const r = i === 0 ? 0 : STEP * Math.sqrt(i + 0.35);
-               const t = i * GOLDEN + a;
-               return { s, x: ccx + Math.cos(t) * r, y: ccy + Math.sin(t) * r };
-            });
-            mst(pts).forEach(([i, j]) => {
-               const ln = el('line', { class: 'c-line', x1: f(pts[i].x), y1: f(pts[i].y), x2: f(pts[j].x), y2: f(pts[j].y), 'data-key': key }, L.lines);
-               ln.style.setProperty('--c', ROLE_COLOR[pts[i].s.role]);
-            });
-
-            pts.forEach(({ s, x, y }) => {
-               const R0 = R_STAR[s.level];
-               const role = s.role;
-               const g = el('g', { class: `star lv-${s.level} r-${role}`, 'data-id': s.id, 'data-key': key }, L.stars);
-               g.style.setProperty('--c', ROLE_COLOR[role]);
-               g.style.setProperty('--tw', `${((x * 7 + y * 3) % 50) / 10}s`);
-               el('circle', { class: 'glow', cx: f(x), cy: f(y), r: f(R0 * 3.4), fill: `url(#gl-${role})` }, g);
-               if (s.level === 'everyday') {
-                  el('path', { class: 'spike', d: `M${f(x - R0 * 3.2)} ${f(y)}H${f(x + R0 * 3.2)}M${f(x)} ${f(y - R0 * 3.2)}V${f(y + R0 * 3.2)}` }, g);
-               }
-               el('circle', { class: 'body', cx: f(x), cy: f(y), r: R0, fill: `url(#co-${role})` }, g);
-               if (s.options.length) {
-                  const mg = el('g', { class: 'moons' }, g);
-                  const mr = R0 + 11;
-                  el('circle', { class: 'moon-orbit', cx: f(x), cy: f(y), r: mr }, mg);
-                  s.options.slice(0, 12).forEach((o, i, arr) => {
-                     const t = -Math.PI / 2 + (i / arr.length) * Math.PI * 2;
-                     const m = el('circle', { class: 'moon', cx: f(x + Math.cos(t) * mr), cy: f(y + Math.sin(t) * mr), r: 2.1 }, mg);
-                     m.style.setProperty('--m', ROLE_COLOR[o.role] || ROLE_COLOR.flag);
-                  });
-               }
-               el('circle', { class: 'learned-ring', cx: f(x), cy: f(y), r: f(R0 + 5) }, g);
-               el('circle', { class: 'hit', cx: f(x), cy: f(y), r: f(Math.max(16, R0 * 2)) }, g);
-               const lab = el('text', { class: 'star-label', x: f(x), y: f(y + R0 + 4) }, g);
-               lab.textContent = s.label || s.name;
-               nodes.set(s.id, { g, x, y, R: R0, stop: s, key });
-            });
-
-            // label sits outside the constellation, pointing away from the core, so neighbours fan out
-            const ca = Math.cos(a), sa = Math.sin(a);
-            const reach = Math.max(0, ...pts.map((p) => (p.x - ccx) * ca + (p.y - ccy) * sa));   // furthest star that way
-            const lx = ccx + ca * (reach + 26), ly = ccy + sa * (reach + 26);
-            const cl = el('text', {
-               class: 'const-label', x: f(lx), y: f(ly), 'data-key': key,
-               'data-h': ca > 0.1 ? 'start' : ca < -0.1 ? 'end' : 'middle',
-               'data-v': sa > 0.35 ? 'below' : sa < -0.35 ? 'above' : 'mid',
-            }, L.labels);
-            cl.style.setProperty('--c', grp.line.nebula || gal.coreColor);
-            cl.textContent = grp.line.short || grp.line.name;
-            clusters.set(key, { key, galaxy: gal.key, line: grp.line, cx: ccx, cy: ccy, cr: grp.cr, ids: grp.own.map((s) => s.id) });
-         });
+         const box = [coreX - 860, rowY - 260, rowX1 + 140, rowBottom + 40];
+         galaxyInfo[gal.key] = { x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, r: Math.max(box[2] - box[0], box[3] - box[1]) / 2, title: gal.title, box };
+         grow(...box);
+         rowY = rowBottom + J.rowGap;
       });
 
-      // a wormhole between the two galaxies: Git lives inside the terminal
-      if (layouts.length === 2) {
-         const [a, b] = layouts;
-         const mx = (a.cx + b.cx) / 2;
-         const d = `M${f(a.cx + 60)} ${f(a.cy)}C${f(mx - 300)} ${f(a.cy - 520)} ${f(mx + 300)} ${f(b.cy - 520)} ${f(b.cx - 60)} ${f(b.cy)}`;
+      // a vine from one heart to the other: Git lives inside the terminal
+      if (cores.length === 2) {
+         const [a, b] = cores;
+         const d = `M${f(a.x - 24)} ${f(a.y + 34)}C${f(a.x - 120)} ${f(a.y + 220)} ${f(b.x - 120)} ${f(b.y - 240)} ${f(b.x - 24)} ${f(b.y - 34)}`;
          el('path', { class: 'bridge-glow', d }, L.bridge);
          el('path', { id: 'bridgePath', class: 'bridge', d }, L.bridge);
-         const t = el('text', { class: 'bridge-label', dy: -14 }, L.bridge);
+         const t = el('text', { class: 'bridge-label', dy: -12 }, L.bridge);
          const tp = el('textPath', { href: '#bridgePath', startOffset: '50%' }, t);
          tp.textContent = 'git runs inside your terminal';
+         grow(Math.min(a.x, b.x) - 260, a.y, a.x, b.y);
       }
 
-      return { nodes, clusters, galaxies: galaxyInfo, layers: L, totalW, totalH: Math.max(...layouts.map((l) => l.radius * 2)) };
+      // big dark leaves in the background, catching a little neon on their edges
+      const bg = seeded(19);
+      const tint = ['#2FD27A', '#19E3D0', '#B6FF3B', '#2FD27A'];
+      for (let i = 0; i < 26; i++) {
+         const lx = minX + bg() * (maxX - minX), ly = minY + bg() * (maxY - minY);
+         el('path', { class: 'bgleaf', d: BIGLEAF, transform: `translate(${f(lx)} ${f(ly)}) rotate(${f(bg() * 360)}) scale(${f(0.8 + bg() * 1.6)})`, style: `--c:${tint[i % tint.length]}` }, L.dust);
+      }
+
+      const pad = 40;
+      return { nodes, clusters, galaxies: galaxyInfo, layers: L, bounds: [minX - pad, minY - pad, maxX + pad, maxY + pad], totalW: maxX - minX, totalH: maxY - minY };
    }
 
    /* ---------- the selected star's options, as orbiting planets ---------- */

@@ -1,12 +1,14 @@
 /*
  * Command Galaxy: effects
  * ----------------------------------------------------------------------
- *   - a living starfield behind the whole app (twinkles, drifts, the odd shooting star)
- *   - every click on anything clickable fires a pulsar (shock rings) and a lightning strike
+ *   - the jungle at night behind the whole app: glowing spores drifting up (they lean toward
+ *     your pointer), fireflies and the odd far-off flash of lightning
+ *   - every click on anything clickable fires a pulsar, a lightning strike and a few leaves
  *     in the colour of what you clicked
+ *   - FX.weather(on) turns the spores and fireflies on or off
  *   - FX.burst(x, y, color, power) lets the app fire one on purpose (right answers, learned!)
  *
- * Calm when the system asks for reduced motion: one soft ring, no bolts, a still sky.
+ * Calm when the system asks for reduced motion: one soft ring, no bolts, still spores.
  */
 window.FX = (() => {
    'use strict';
@@ -16,66 +18,96 @@ window.FX = (() => {
    const ROLE = { prog: '#FF7A1A', sub: '#FACC15', flag: '#2FD27A', val: '#19E3D0', arg: '#A78BFA', op: '#FF4D8D', cmt: '#8AA5A0' };
    const CLICKABLE = 'button, a[href], summary, [role="button"], [role="tab"], .tok, .star, .planet, .core, .const-label, .galaxy-title, input[type="checkbox"], select';
 
-   /* ---------------- starfield ---------------- */
-   function starfield(canvas) {
+   /* ---------------- the jungle at night: glowing spores, fireflies, a far-off flash ---------------- */
+   let weatherOn = true, weatherDraw = null;
+   const SPORE = ['182,255,59', '25,227,208', '47,210,122', '250,204,21', '255,122,26', '167,139,250'];
+   function sky(canvas) {
       const ctx = canvas.getContext('2d');
-      let w = 0, h = 0, dpr = 1, stars = [], shooting = null, raf = 0, last = 0;
+      let w = 0, h = 0, dpr = 1, spores = [], flies = [], raf = 0, last = 0, drift = 0, targetDrift = 0, flash = null, nextFlash = 0;
+      const spore = (anywhere) => {
+         const z = 0.3 + Math.random() * 0.7;                      // depth: near spores are bigger, faster, brighter
+         return { x: Math.random() * w, y: anywhere ? Math.random() * h : h + 10 + Math.random() * 60, z, r: 0.6 + z * 1.8,
+            vy: -(0.12 + z * 0.4), p: Math.random() * 7, c: SPORE[Math.random() < 0.55 ? 0 : (1 + Math.random() * (SPORE.length - 1)) | 0] };
+      };
+      const fly = () => ({ x: Math.random() * w, y: h * (0.15 + Math.random() * 0.85), vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.25,
+         p: Math.random() * Math.PI * 2, s: 0.6 + Math.random() * 0.9, c: Math.random() < 0.75 ? '217,243,107' : '25,227,208' });
       const size = () => {
          dpr = Math.min(2, window.devicePixelRatio || 1);
          w = window.innerWidth; h = window.innerHeight;
          canvas.width = w * dpr; canvas.height = h * dpr;
          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-         const n = Math.round((w * h) / 2600);
-         stars = Array.from({ length: n }, () => ({
-            x: Math.random() * w, y: Math.random() * h,
-            z: Math.random() ** 2,                               // depth: far stars are small and slow
-            p: Math.random() * Math.PI * 2,
-            c: Math.random() < 0.86 ? '255,255,255' : ['255,122,26', '250,204,21', '47,210,122', '25,227,208'][(Math.random() * 4) | 0],
-         }));
-         draw(0);
+         spores = Array.from({ length: Math.min(140, Math.round((w * h) / 11000)) }, () => spore(true));
+         flies = Array.from({ length: Math.max(8, Math.min(20, Math.round(w / 80))) }, fly);
+         draw(0, true);
       };
-      function draw(t) {
+      function glowDot(x, y, r, c, a) {
+         const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
+         g.addColorStop(0, `rgba(${c},${a})`);
+         g.addColorStop(0.3, `rgba(${c},${a * 0.35})`);
+         g.addColorStop(1, `rgba(${c},0)`);
+         ctx.fillStyle = g;
+         ctx.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
+      }
+      function draw(t, still) {
          ctx.clearRect(0, 0, w, h);
-         const sy = window.scrollY;
-         for (const s of stars) {
-            const tw = reduce() ? 0.75 : 0.55 + 0.45 * Math.sin(t / 900 + s.p * 7);
-            const y = ((s.y - sy * (0.04 + s.z * 0.12)) % h + h) % h;
-            ctx.fillStyle = `rgba(${s.c},${(0.18 + s.z * 0.7) * tw})`;
-            const r = 0.4 + s.z * 1.3;
-            ctx.fillRect(s.x - r / 2, y - r / 2, r, r);
+         if (!weatherOn) return;
+         ctx.globalCompositeOperation = 'lighter';
+         for (const s of spores) glowDot(s.x, s.y, s.r, s.c, (0.25 + s.z * 0.5) * (still ? 0.8 : 0.65 + 0.35 * Math.sin(t / 900 + s.p)));
+         for (const f of flies) {
+            const blink = still ? 0.7 : Math.max(0, Math.sin(t / 700 * f.s + f.p));
+            if (blink > 0.05) glowDot(f.x, f.y, 2.3, f.c, 0.9 * blink);
          }
-         if (shooting) {
-            const k = (t - shooting.t0) / 900;
-            if (k > 1) shooting = null;
+         ctx.globalCompositeOperation = 'source-over';
+         // now and then, lightning far away lights the leaves for a moment
+         if (flash) {
+            const k = (t - flash) / 900;
+            if (k > 1) flash = null;
             else {
-               const x = shooting.x + shooting.dx * k, y = shooting.y + shooting.dy * k;
-               const g = ctx.createLinearGradient(x, y, x - shooting.dx * 0.18, y - shooting.dy * 0.18);
-               g.addColorStop(0, `rgba(255,236,180,${1 - k})`);
-               g.addColorStop(1, 'rgba(255,122,26,0)');
-               ctx.strokeStyle = g;
-               ctx.lineWidth = 1.6;
-               ctx.beginPath();
-               ctx.moveTo(x, y);
-               ctx.lineTo(x - shooting.dx * 0.18, y - shooting.dy * 0.18);
-               ctx.stroke();
+               const a = (k < 0.1 ? 1 - k * 10 : k < 0.2 ? 0 : k < 0.3 ? (k - 0.2) * 10 : 1 - (k - 0.3) / 0.7) * 0.1;
+               ctx.fillStyle = `rgba(200,255,230,${Math.max(0, a)})`;
+               ctx.fillRect(0, 0, w, h);
             }
          }
       }
+      function step(dt, t) {
+         drift += (targetDrift - drift) * 0.02;
+         for (const s of spores) {
+            s.y += s.vy * dt;
+            s.x += (Math.sin(t / 1600 + s.p) * 0.25 + drift * s.z) * dt;
+            if (s.y < -20 || s.x < -30 || s.x > w + 30) Object.assign(s, spore(false));
+         }
+         for (const f of flies) {
+            f.vx += (Math.random() - 0.5) * 0.04; f.vy += (Math.random() - 0.5) * 0.04;
+            f.vx = Math.max(-0.5, Math.min(0.5, f.vx)); f.vy = Math.max(-0.4, Math.min(0.4, f.vy));
+            f.x += f.vx * dt; f.y += f.vy * dt;
+            if (f.x < -10) f.x = w + 10; if (f.x > w + 10) f.x = -10;
+            if (f.y < 0) f.vy += 0.05; if (f.y > h + 10) f.y = h * 0.5;
+         }
+         if (!nextFlash) nextFlash = t + 15000 + Math.random() * 25000;
+         if (t > nextFlash) { flash = t; nextFlash = t + 30000 + Math.random() * 40000; }
+      }
       function loop(t) {
          raf = requestAnimationFrame(loop);
-         if (t - last < 50) return;                           // ~20fps is plenty for twinkling
+         if (t - last < 33) return;                                 // ~30fps is plenty
+         const dt = Math.min(3, (t - last) / 16.7);
          last = t;
-         if (!shooting && Math.random() < 0.004) {
-            shooting = { x: Math.random() * w, y: Math.random() * h * 0.5, dx: 380 + Math.random() * 300, dy: 140 + Math.random() * 120, t0: t };
-         }
-         draw(t);
+         if (weatherOn) step(dt, t);
+         draw(t, false);
       }
-      const start = () => { cancelAnimationFrame(raf); if (reduce()) draw(0); else raf = requestAnimationFrame(loop); };
+      const start = () => { cancelAnimationFrame(raf); if (reduce()) draw(0, true); else { last = performance.now(); raf = requestAnimationFrame(loop); } };
       window.addEventListener('resize', size);
-      window.addEventListener('scroll', () => { if (reduce()) draw(0); }, { passive: true });
+      window.addEventListener('pointermove', (e) => { targetDrift = ((e.clientX / Math.max(1, w)) - 0.5) * 0.6; }, { passive: true });
       document.addEventListener('visibilitychange', () => { if (document.hidden) cancelAnimationFrame(raf); else start(); });
+      weatherDraw = () => { if (reduce()) draw(0, true); };
       size();
       start();
+   }
+   // FX.weather() says whether the spores are on; FX.weather(false) stills the spores and fireflies
+   function weather(on) {
+      if (on === undefined) return weatherOn;
+      weatherOn = !!on;
+      if (weatherDraw) weatherDraw();
+      return weatherOn;
    }
 
    /* ---------------- pulsars and lightning ---------------- */
@@ -132,16 +164,23 @@ window.FX = (() => {
       ensureCanvas();
       const now = performance.now();
       if (reduce()) {
-         parts.push({ kind: 'ring', x, y, color: c, t0: now, life: 420, r0: 4, r1: 26, w: 2 });
+         parts.push({ kind: 'ring', x, y, color: c, t0: now, life: 420, r0: 4, r1: 26, w: 2, flat: 1 });
       } else {
          parts.push({ kind: 'flash', x, y, color: c, t0: now, life: 220, r: 46 * power });
-         for (let i = 0; i < 3; i++) parts.push({ kind: 'ring', x, y, color: i === 1 ? '#FFFFFF' : c, t0: now + i * 90, life: 640, r0: 3, r1: (60 + i * 26) * power, w: 3 - i * 0.7 });
-         const n = 2 + ((Math.random() * 2) | 0) + (power > 1 ? 2 : 0);
+         // a pulsar: shock rings in the colour you clicked
+         for (let i = 0; i < 3; i++) parts.push({ kind: 'ring', x, y, color: i === 1 ? '#E8FFF4' : c, t0: now + i * 95, life: 680, r0: 3, r1: (60 + i * 26) * power, w: 3 - i * 0.7 });
+         const n = 1 + ((Math.random() * 2) | 0) + (power > 1 ? 2 : 0);
          const off = Math.random() * Math.PI * 2;
          for (let i = 0; i < n; i++) parts.push(bolt(x, y, off + (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.6, (70 + Math.random() * 60) * power, c));
-         for (let i = 0; i < 10 * power; i++) {
-            const a = Math.random() * Math.PI * 2, v = 0.08 + Math.random() * 0.22;
-            parts.push({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: Math.random() < 0.3 ? '#FFFFFF' : c, t0: now, life: 520 + Math.random() * 300 });
+         // leaves shaken loose
+         for (let i = 0; i < 6 * power; i++) {
+            const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, v = 0.06 + Math.random() * 0.16;
+            parts.push({ kind: 'leaf', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: Math.random() * 6.3, spin: (Math.random() - 0.5) * 0.012, s: 4 + Math.random() * 4,
+               color: Math.random() < 0.5 ? c : ['#2FD27A', '#3DDC97', '#B5E853'][(Math.random() * 3) | 0], t0: now, life: 900 + Math.random() * 500, sway: Math.random() * 6 });
+         }
+         for (let i = 0; i < 6 * power; i++) {
+            const a = Math.random() * Math.PI * 2, v = 0.08 + Math.random() * 0.2;
+            parts.push({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: Math.random() < 0.4 ? '#D9F36B' : c, t0: now, life: 520 + Math.random() * 300 });
          }
       }
       if (!running) { running = true; requestAnimationFrame(tick); }
@@ -161,8 +200,9 @@ window.FX = (() => {
             ctx.strokeStyle = p.color;
             ctx.globalAlpha = (1 - k) * 0.9;
             ctx.lineWidth = p.w * (1 - k) + 0.4;
+            const rr = p.r0 + (p.r1 - p.r0) * e;
             ctx.beginPath();
-            ctx.arc(p.x, p.y, p.r0 + (p.r1 - p.r0) * e, 0, Math.PI * 2);
+            ctx.ellipse(p.x, p.y, rr, rr * (p.flat || 1), 0, 0, Math.PI * 2);
             ctx.stroke();
          } else if (p.kind === 'flash') {
             const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
@@ -189,6 +229,20 @@ window.FX = (() => {
             draw(p.pts, 1.6, '#FFFFFF', 0.95);
             draw(p.fork, 3.5, p.color, 0.3);
             draw(p.fork, 1, '#FFFFFF', 0.8);
+         } else if (p.kind === 'leaf') {
+            const t = now - p.t0;
+            const lx = p.x + p.vx * t + Math.sin(t / 160 + p.sway) * 6, ly = p.y + p.vy * t + 0.00016 * t * t;
+            ctx.save();
+            ctx.translate(lx, ly);
+            ctx.rotate(p.rot + p.spin * t);
+            ctx.globalAlpha = (1 - k) * 0.9;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.moveTo(-p.s, 0);
+            ctx.quadraticCurveTo(0, -p.s * 0.75, p.s, 0);
+            ctx.quadraticCurveTo(0, p.s * 0.75, -p.s, 0);
+            ctx.fill();
+            ctx.restore();
          } else if (p.kind === 'spark') {
             const t = now - p.t0;
             ctx.globalAlpha = 1 - k;
@@ -213,8 +267,8 @@ window.FX = (() => {
    }
 
    function init() {
-      const sky = document.getElementById('sky');
-      if (sky) starfield(sky);
+      const canvas = document.getElementById('sky');
+      if (canvas) sky(canvas);
       document.addEventListener('click', (e) => {
          const el = e.target.closest && e.target.closest(CLICKABLE);
          if (!el || el.disabled) return;
@@ -224,5 +278,5 @@ window.FX = (() => {
       }, true);
    }
 
-   return { init, burst, ROLE };
+   return { init, burst, weather, ROLE };
 })();
