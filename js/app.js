@@ -242,6 +242,7 @@
       }
       const ko = e.target.closest('.key-open');
       if (ko) {
+         if (ko.closest('#codex')) return;   // the guide keeps these inside itself
          if (ko.closest('#play')) play.close();
          openStop(ko.dataset.open, { opt: ko.dataset.opt != null ? +ko.dataset.opt : null });
       }
@@ -251,18 +252,18 @@
       if (!tok || tok.closest('.play')) return;
       const wrap = tok.closest('.anat');
       const t = wrap._tokens && wrap._tokens[+tok.dataset.i];
-      // options, their values and arguments open the Options & arguments guide
-      if (t && ['flag', 'val', 'arg'].includes(t.role) && window.Codex.openToken(wrap, +tok.dataset.i, tok)) { A.hideTip(); return; }
-      // commands and operators open their cards
+      // options, their values and arguments open the guide; inside the guide, commands open their page there too
+      if (t && window.Codex.openToken(wrap, +tok.dataset.i, tok)) { A.hideTip(); return; }
+      // everywhere else, commands and operators open their cards
       const hit = tokenTarget(wrap, +tok.dataset.i);
       if (!hit) return;
       if ($('#codex').open) $('#codex').close();
       if (!(drawer.open && current === hit.st && hit.opt == null)) openStop(hit.st.id, { opt: hit.opt });
    });
-   // the top bar's and the quick menu's "Options & arguments" open the guide's start page
+   // the top bar's and the quick menu's "Commands" and "Options & args" open the guide on that tab
    document.addEventListener('click', (e) => {
       const b = e.target.closest('[data-codex]');
-      if (b) window.Codex.open(null, {}, b);
+      if (b) window.Codex.open(null, { tab: b.dataset.codex || 'opts' }, b);
    });
    document.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
@@ -724,19 +725,21 @@
          <nav class="d-jump" aria-label="On this page">
             <a href="#ds-about" data-jump="ds-about">Overview</a><a href="#ds-story" data-jump="ds-story">Real-life use</a><a href="#ds-ex" data-jump="ds-ex">Example</a>${st.options.length ? `<a href="#ds-opts" data-jump="ds-opts">Options <span class="count">${st.options.length}</span></a>` : ''}${st.tip ? '<a href="#ds-tip" data-jump="ds-tip">Pro tip</a>' : ''}
          </nav>
-         <div class="d-body" id="dBody">
+         <div class="d-body${st.options.length ? '' : ' no-opts'}" id="dBody">
+            <div class="d-main">
             <section class="d-sec" id="ds-about"><h3>What it does</h3><p>${esc(about)}</p>
                ${st.args ? `<p class="d-args"><span class="r-arg">Arguments:</span> ${esc(st.args)}</p>` : ''}
                ${st.actions ? `<div class="d-actions-list"><h4>Its own actions</h4><p>${Object.keys(st.actions).map((a) => `<code class="r-sub" title="${esc(st.actions[a])}">${esc(a)}</code>`).join(' ')}</p></div>` : ''}
             </section>
             <section class="d-sec d-story" id="ds-story"><h3>Real-life use</h3><p>${esc(st.story)}</p></section>
             <section class="d-sec" id="ds-ex"><h3>Read the example</h3><p class="d-help">Hover or tap any coloured part. Its explanation lights up in the same colour. Click a command or option to jump to its page.</p><div class="d-ex"></div></section>
-            ${st.options.length ? `<section class="d-sec" id="ds-opts"><div class="opt-top"><h3>Options <span class="count">${st.options.length}</span></h3>
-               <button type="button" class="btn ghost small opt-all" aria-pressed="${optsOpen}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8l5 5 5-5M7 14l5 5 5-5"/></svg><span>${optsOpen ? 'Collapse all' : 'Expand all'}</span></button>
-               ${st.options.length > 6 ? '<input type="search" class="opt-find" placeholder="Filter options" aria-label="Filter this command\'s options" spellcheck="false">' : ''}</div>
-               <p class="d-help">Open any option for its deep dive: what it really does, when to use it, a decoded example and a real use.</p><div class="opts"></div></section>` : ''}
             ${st.tip ? `<section class="d-sec d-tip" id="ds-tip"><h3>Pro tip</h3><p>${esc(st.tip)}</p></section>` : ''}
             <p class="d-docs"><a href="${esc(st.docs[0])}" target="_blank" rel="noopener">${esc(st.docs[1])}</a></p>
+            </div>
+            ${st.options.length ? `<aside class="d-side" aria-label="Options"><section class="d-sec" id="ds-opts"><div class="opt-top"><h3>Options <span class="count">${st.options.length}</span></h3>
+               <button type="button" class="btn ghost small opt-all" aria-pressed="${optsOpen}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8l5 5 5-5M7 14l5 5 5-5"/></svg><span>${optsOpen ? 'Collapse all' : 'Expand all'}</span></button>
+               ${st.options.length > 6 ? '<input type="search" class="opt-find" placeholder="Filter options" aria-label="Filter this command\'s options" spellcheck="false">' : ''}</div>
+               <p class="d-help">Open any option for its deep dive: what it really does, when to use it, a decoded example and a real use.</p><div class="opts"></div></section></aside>` : ''}
          </div>`;
       if (st.actions) {
          const box = drawer.querySelector('.d-actions-list');
@@ -760,13 +763,20 @@
       });
    }
 
+   // desktops get the card's page as a big window over the page; smaller screens get it as a side page
+   const wideDrawer = () => matchMedia('(min-width: 1100px)').matches;
+   const isSheet = () => drawer.open && drawer.matches(':modal');
    function openStop(id, { opt = null, focus = true, cast = true } = {}) {
       const st = BY_ID.get(id);
       if (!st) return;
       current = st;
       remember(st.id);
       renderDrawer(st);
-      if (!drawer.open) keepPlace(() => { drawer.show(); document.body.classList.add('has-drawer'); });
+      if (!drawer.open) {
+         if (wideDrawer()) drawer.showModal();
+         else keepPlace(() => drawer.show());
+         document.body.classList.add('has-drawer');
+      }
       try { history.replaceState(null, '', '#' + st.id); } catch (e) { /* sandboxed */ }
       const body = $('#dBody');
       if (opt != null) {
@@ -803,7 +813,7 @@
    }
 
    drawer.addEventListener('click', (e) => {
-      if (e.target.closest('.d-close')) { closeDrawer(); return; }
+      if (e.target === drawer || e.target.closest('.d-close')) { closeDrawer(); return; }   // the close button, or the dimmed page around the big window
       const tog = e.target.closest('.opt-toggle');
       if (tog) { const card = tog.closest('.opt'); setOptOpen(card, !card.classList.contains('is-open')); return; }
       const all = e.target.closest('.opt-all');
@@ -824,27 +834,47 @@
       const jump = e.target.closest('[data-jump]');
       if (jump) {
          e.preventDefault();
-         const sec = document.getElementById(jump.dataset.jump), body = $('#dBody');
-         if (sec) body.scrollTo({ top: sec.offsetTop - body.offsetTop - 8, behavior: reduce() ? 'auto' : 'smooth' });
+         const sec = document.getElementById(jump.dataset.jump);
+         if (!sec) return;
+         const box = scrollerOf(sec);
+         box.scrollTo({ top: sec.offsetTop - box.offsetTop - 8, behavior: reduce() ? 'auto' : 'smooth' });
+         // the options column is always in view on desktops, so make it glow instead
+         const side = sec.closest('.d-side');
+         if (side && box === side) { side.classList.remove('is-flash'); void side.offsetWidth; side.classList.add('is-flash'); }
          return;
       }
       const show = e.target.closest('[data-show]');
       if (show) {
-         if (window.innerWidth < 1100) closeDrawer();   // the page covers the binder on smaller screens
+         closeDrawer();   // the page covers the binder
          findCard(show.dataset.show);
       }
    });
    drawer.addEventListener('cancel', (e) => { e.preventDefault(); closeDrawer(); });
+   // on desktops the two columns scroll on their own; elsewhere the whole page body scrolls
+   const twoCols = () => { const m = drawer.querySelector('.d-main'); return !!m && getComputedStyle(m).display !== 'contents'; };
+   const scrollerOf = (sec) => (twoCols() && sec.closest('.d-main, .d-side')) || $('#dBody');
    function paintJump() {
-      const body = $('#dBody');
+      const body = twoCols() ? drawer.querySelector('.d-main') : $('#dBody');
       if (!body) return;
       const top = body.scrollTop + 40;
       let at = null;
-      $$('.d-sec[id]', body).forEach((sec) => { if (sec.offsetTop - body.offsetTop <= top) at = sec.id; });
-      if (body.scrollTop > 0 && body.scrollTop + body.clientHeight >= body.scrollHeight - 4) { const all = $$('.d-sec[id]', body); if (all.length) at = all[all.length - 1].id; }
+      // sections are compared by where they sit on screen (on phones the options come before the tip, though not in the markup)
+      const secs = $$('.d-sec[id]', body).sort((x, y) => x.offsetTop - y.offsetTop);
+      secs.forEach((sec) => { if (sec.offsetTop - body.offsetTop <= top) at = sec.id; });
+      if (body.scrollTop > 0 && body.scrollTop + body.clientHeight >= body.scrollHeight - 4 && secs.length) at = secs[secs.length - 1].id;
       $$('.d-jump a', drawer).forEach((a) => a.classList.toggle('is-on', a.dataset.jump === (at || 'ds-about')));
    }
-   drawer.addEventListener('scroll', (e) => { if (e.target.id === 'dBody') paintJump(); }, true);
+   drawer.addEventListener('scroll', (e) => { if (e.target.id === 'dBody' || (e.target.classList && e.target.classList.contains('d-main'))) paintJump(); }, true);
+   // crossing the desktop width while a card is open: reopen it in the right form
+   let wasWide = wideDrawer();
+   window.addEventListener('resize', () => {
+      const w = wideDrawer();
+      if (w === wasWide) return;
+      wasWide = w;
+      if (!drawer.open || !current || isSheet() === w) return;
+      drawer.close();
+      openStop(current.id, { focus: false, cast: false });
+   });
 
    /* ================= 5. games ================= */
    const play = $('#play'), pBody = $('#playBody');
@@ -1165,7 +1195,7 @@
    }
    window.addEventListener('hashchange', route);
 
-   window.Codex.init({ STOPS, byRef, esc, anat, optionExample, openStop, FX, A, reduce });
+   window.Codex.init({ STOPS, byRef, esc, anat, optionExample, exampleBlock, nameHTML, tokenTarget, openStop, toggleLearned, learned, LEVEL, C, FX, A, reduce });
    paintLearned();
    buildPages();
    renderGuide({ deal: false });

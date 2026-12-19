@@ -466,7 +466,7 @@ window.Anatomy = (() => {
    function showTip(span, t) {
       const el = tip();
       const label = ROLES[t.role] ? ROLES[t.role].label : '';
-      const click = ['flag', 'val', 'arg'].includes(t.role) ? ': click for its guide' : (t.ref && ['prog', 'sub'].includes(t.role)) ? ': click to open its card' : '';
+      const click = ['flag', 'val', 'arg'].includes(t.role) ? ': click for its guide' : (t.ref && ['prog', 'sub'].includes(t.role)) ? (span.closest('#codex') ? ': click to read about it' : ': click to open its card') : '';
       el.innerHTML = `<b class="r-${t.role}">${esc(t.title || t.text)}</b><span>${esc(t.meaning || '')}</span><em>${label}${click}</em>`;
       el.dataset.role = t.role;
       el.hidden = false;

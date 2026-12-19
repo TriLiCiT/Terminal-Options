@@ -11,18 +11,21 @@ The page scrolls from top to bottom: the forge (a featured card), the anvil (the
   - **Click a card to flip it:** the back lists its options (tap one to read it in full), with buttons to read the whole spell or to forge it (mark it as learned, which stamps the maker's mark on it).
 - **The forge:** a card fresh off the anvil at the top. Press "Draw a card" for another.
 - **The anvil:** type any command, or pick one from the Examples menu, and watch it split into colours. Press Enter to bring the hammer down.
-  - Hover a part (or tap it on a phone) and its explanation lights up in the same colour. Click a command or operator to open its card's page, or an option, value or argument to open it in the Options & arguments guide.
+  - Hover a part (or tap it on a phone) and its explanation lights up in the same colour. Click a command or operator to open its card's page, or an option, value or argument to open it in the guide.
   - The colour key is seven **runes**: point at one to light up every part with that job, click it to keep it lit.
 - **The collection:** a binder with up to 12 cards a page.
   - Each family is a **pack**. Turn the pages with the arrows, or jump to a pack from the Packs menu.
   - Switch between the Terminal and Git decks. Filter by rarity (or hide the cards you've forged), or search. Search results get their own pages, best matches first.
-- **A card's page:** opening a card slides out its full page: what it does, a real-life use, a decoded example, every option with a deep dive, and a pro tip. Chips at the top jump to each part. "Find its card" takes you to the card in the binder.
-- **Options & arguments guide:** click any green option, teal value or violet argument in any command line (the anvil, a card's page, an example) and a big guide opens on it. It's also under "Options & args" in the top bar and in the quick menu.
+- **A card's page:** "Read the full spell" (or clicking a command) opens its full page: what it does, a real-life use, a decoded example, every option with a deep dive, and a pro tip. Chips at the top jump to each part. "Find its card" takes you to the card in the binder.
+  - On a desktop (1100 pixels wide and up) it opens as a big window over the page, with the story and example on the left and the options on the right, each scrolling on its own. Click outside it or press Escape to close it. The text grows on bigger screens.
+  - On smaller screens it slides in from the side, and on phones it fills the screen.
+- **The guide:** one big window with three tabs: Commands, Options and Arguments. Open it from "Commands" or "Options & args" in the top bar or the quick menu, or click any green option, teal value or violet argument in any command line (the anvil, a card's page, an example).
+  - **Commands:** all 254, grouped by family, with a Terminal/Git switch and a search. Each page has what the command does, its own actions and arguments, a real-life use, a decoded example with its colour key, every option (each one opens on the Options tab), the pro tip, the rest of its family and the official docs. You can mark it as forged or open its card from there. Inside the guide, clicking a command in an example opens its page in the guide; everywhere else it opens the card.
   - **Options:** all 218 spellings, A to Z. Each page explains what the option does in the command you clicked it in (with its deep dive and a decoded example), then every other command that uses the same letters, and warns you when they mean different things (`-r` is "reverse" in `ls` but "recursive" in `cp`). Stacked letters like `-czvf` get a chip per letter; clicking a value opens the option it belongs to.
   - **Arguments:** 27 kinds, in five groups: files and folders, text and values, Git (branch, remote, hash, `HEAD~2`, `a..b`, tag), other machines (URL, `user@host`, `host:path`) and job placeholders. Each says what this one is here, what the kind is, how to write it, decoded examples, what to watch out for and related kinds.
-  - Search it, switch tabs, go Back, or open the command's card from any page. On a phone the list and the page take turns on the full screen.
+  - Search it, switch tabs, go Back, or open the command's card from any page. Option and argument pages link back to "All about" each command. On a phone the list and the page take turns on the full screen.
 - **Search everything:** press `/` or `Ctrl K` (or the Search button) for a palette that finds cards and options together. Try `rebase`, `-r`, or a command with an option like `tar -x`. Arrow keys move, Enter opens.
-- **Quick menu:** the glowing hammer in the corner opens Random card, Search, Options & arguments, Play, the Terminal or Git deck, and embers on or off.
+- **Quick menu:** the glowing hammer in the corner opens Random card, Play, the Terminal or Git deck, the Commands and Options & args guides, and embers on or off. (Search is the button in the top bar, or press `/`.)
 - **Deep dives everywhere:** in the anvil and in every example, parts that have a full explanation get a Deep dive button. Stacked letters like `-czvf` get one explanation per letter.
 - **Play:** "Decode it" hides the colours, and you click the part a question asks for. In "Which command?" you read a real-life story with the command's name hidden, then pick the command.
 
@@ -62,7 +65,7 @@ Terminal-Options/
     ├── args-guide.js   the 27 kinds of argument: what each is, how to write it, examples, pitfalls
     ├── fx.js           embers, the hammer strike on every click, and each element's spell
     ├── cards.js        the spell cards: rarity, element, sigil art, front and back
-    ├── codex.js        the Options & arguments guide
+    ├── codex.js        the big guide: Commands, Options and Arguments tabs
     ├── app.js          featured card, anvil and runes, collection binder, card pages, search, quick menu, games
     └── native.js       Android app only: the Back button (does nothing on the web)
 ```

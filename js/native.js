@@ -20,7 +20,7 @@
       const drawer = document.getElementById('drawer');
       const menus = document.querySelector('.seed.is-open, .menu-list:not([hidden])');
       if (play && play.open) { play.close(); return; }
-      // the Options & arguments guide: on a phone, Back goes from a page to the list, then closes it
+      // the big guide: on a phone, Back goes from a page to the list, then closes it
       const codex = document.getElementById('codex');
       if (codex && codex.open) {
          const toList = codex.querySelector('[data-cx-list]');
