@@ -27,6 +27,7 @@
    <nav class="top-nav" aria-label="Sections">
       <a href="#anvil">Anvil</a>
       <a href="#collection">Collection</a>
+      <button type="button" class="nav-codex" data-codex>Options &amp; args</button>
       <button type="button" class="nav-play" data-play="decode">Play</button>
    </nav>
    <button type="button" class="top-search" id="topSearch" aria-label="Search every card (press /)">
@@ -69,7 +70,7 @@
    <section class="anvil-sec band" id="anvil" aria-labelledby="anvilTitle">
       <div class="sec-head">
          <h2 id="anvilTitle">The anvil</h2>
-         <p>Lay any command on the anvil. It splits into its parts, and each part glows in the colour of its job. Hover or tap a part to read what it does, or touch a rune to light up every part with that job.</p>
+         <p>Lay any command on the anvil. It splits into its parts, and each part glows in the colour of its job. Hover or tap a part to read what it does. Click an option or an argument to open its guide, or a command to open its card. Touch a rune to light up every part with that job.</p>
       </div>
       <div class="anvil" id="decoder">
          <div class="anvil-bar">
@@ -165,7 +166,8 @@
       <button type="button" role="menuitem" data-play="decode" style="--i:2;--o:0;--c:var(--sub)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5L8 5.5Z"/></svg><span>Play a game</span></button>
       <button type="button" role="menuitem" data-act="deck-sh" style="--i:3;--o:1;--c:var(--prog)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7l5 5-5 5M12 17h7"/></svg><span>Terminal deck</span></button>
       <button type="button" role="menuitem" data-act="deck-git" style="--i:4;--o:0;--c:var(--flag)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="6" r="2"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="9" r="2"/><path d="M7 8v8M17 11c0 4-6 3-9.5 5.5"/></svg><span>Git deck</span></button>
-      <button type="button" role="menuitem" data-act="weather" style="--i:5;--o:1;--c:var(--sub)" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 1 .6 2 1.3 2 0-2.5-.4-4 .7-6Z"/><circle cx="6" cy="18" r="1.2"/><circle cx="17" cy="17" r="1"/><circle cx="12" cy="21" r=".9"/></svg><span>Embers: on</span></button>
+      <button type="button" role="menuitem" data-codex style="--i:5;--o:1;--c:var(--flag)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18M7 5l10 5.5L7 16"/></svg><span>Options &amp; arguments</span></button>
+      <button type="button" role="menuitem" data-act="weather" style="--i:6;--o:0;--c:var(--sub)" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 1 .6 2 1.3 2 0-2.5-.4-4 .7-6Z"/><circle cx="6" cy="18" r="1.2"/><circle cx="17" cy="17" r="1"/><circle cx="12" cy="21" r=".9"/></svg><span>Embers: on</span></button>
    </div>
    <button type="button" class="seed-btn fx-big" id="seedBtn" aria-expanded="false" aria-controls="seedMenu" aria-label="Quick menu">
       <svg viewBox="0 0 48 48" aria-hidden="true"><path class="sb-head" d="M14 12h20l3 5-3 5H14l-3-5Z"/><path class="sb-handle" d="M24 22v16"/><path class="sb-spark" d="M10 32l-4 3M38 32l4 3M24 42v3"/></svg>
@@ -200,6 +202,26 @@
    <div class="play-body" id="playBody"></div>
 </dialog>
 
+<!-- the Options & arguments guide -->
+<dialog class="codex" id="codex" aria-labelledby="cxTitle">
+   <div class="cx-head">
+      <h2 id="cxTitle" tabindex="-1">Options &amp; arguments</h2>
+      <div class="tabs" role="tablist" aria-label="Guide">
+         <button type="button" role="tab" data-cx-tab="opts" aria-selected="true" class="r-flag">Options <span id="cxCountO"></span></button>
+         <button type="button" role="tab" data-cx-tab="args" aria-selected="false" class="r-arg">Arguments <span id="cxCountA"></span></button>
+      </div>
+      <div class="cx-find">
+         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+         <input id="cxFind" type="search" placeholder="Find one, like -r, --force or path" aria-label="Find an option or argument" autocomplete="off" spellcheck="false">
+      </div>
+      <button type="button" class="icon-btn cx-close" id="cxClose" aria-label="Close the guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+   </div>
+   <div class="cx-body">
+      <nav class="cx-list" id="cxList" aria-label="Every option and argument"></nav>
+      <article class="cx-page" id="cxPage" aria-live="polite"></article>
+   </div>
+</dialog>
+
 <script src="js/shell-data.js"></script>
 <script src="js/shell-about.js"></script>
 <script src="js/shell-options-deep.js"></script>
@@ -208,8 +230,10 @@
 <script src="js/git-options.js"></script>
 <script src="js/git-options-deep.js"></script>
 <script src="js/anatomy.js"></script>
+<script src="js/args-guide.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/cards.js"></script>
+<script src="js/codex.js"></script>
 <script src="js/app.js"></script>
 <script src="js/native.js"></script>
 </body>

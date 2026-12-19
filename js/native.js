@@ -1,6 +1,6 @@
 /* Terminal / GIT Journey (Command Galaxy): Android app only.
  * In the Android app (built with Capacitor), the phone's Back button first closes whatever is open
- * (the Play window, the search, a menu, a card's spellbook page, a flipped card), then steps back,
+ * (the Play window, the Options & arguments guide, the search, a menu, a card's spellbook page, a flipped card), then steps back,
  * then leaves the app.
  * On the website this file does nothing: window.Capacitor only exists inside the app. */
 (function () {
@@ -20,6 +20,13 @@
       const drawer = document.getElementById('drawer');
       const menus = document.querySelector('.seed.is-open, .menu-list:not([hidden])');
       if (play && play.open) { play.close(); return; }
+      // the Options & arguments guide: on a phone, Back goes from a page to the list, then closes it
+      const codex = document.getElementById('codex');
+      if (codex && codex.open) {
+         const toList = codex.querySelector('[data-cx-list]');
+         if (codex.classList.contains('is-detail') && window.innerWidth <= 700 && toList) toList.click(); else codex.close();
+         return;
+      }
       if (palette && palette.open) { palette.close(); return; }
       if (menus || flipped || (drawer && drawer.open)) { escape(); return; }
       if (canGoBack) { history.back(); return; }

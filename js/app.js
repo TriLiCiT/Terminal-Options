@@ -250,8 +250,19 @@
       const tok = e.target.closest('.anat .tok');
       if (!tok || tok.closest('.play')) return;
       const wrap = tok.closest('.anat');
+      const t = wrap._tokens && wrap._tokens[+tok.dataset.i];
+      // options, their values and arguments open the Options & arguments guide
+      if (t && ['flag', 'val', 'arg'].includes(t.role) && window.Codex.openToken(wrap, +tok.dataset.i, tok)) { A.hideTip(); return; }
+      // commands and operators open their cards
       const hit = tokenTarget(wrap, +tok.dataset.i);
-      if (hit && !(drawer.open && current === hit.st && hit.opt == null)) openStop(hit.st.id, { opt: hit.opt });
+      if (!hit) return;
+      if ($('#codex').open) $('#codex').close();
+      if (!(drawer.open && current === hit.st && hit.opt == null)) openStop(hit.st.id, { opt: hit.opt });
+   });
+   // the top bar's and the quick menu's "Options & arguments" open the guide's start page
+   document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-codex]');
+      if (b) window.Codex.open(null, {}, b);
    });
    document.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
@@ -1133,6 +1144,7 @@
    /* ================= keyboard and links ================= */
    document.addEventListener('keydown', (e) => {
       const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
+      if (e.key === 'Escape' && $('#codex').open) return;
       if (e.key === 'Escape' && closeDrops()) return;
       if (e.key === 'Escape' && seed.classList.contains('is-open')) { seedMenu(false); seedBtn.focus(); return; }
       if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K') && !play.open) { e.preventDefault(); openPalette(); return; }
@@ -1153,6 +1165,7 @@
    }
    window.addEventListener('hashchange', route);
 
+   window.Codex.init({ STOPS, byRef, esc, anat, optionExample, openStop, FX, A, reduce });
    paintLearned();
    buildPages();
    renderGuide({ deal: false });

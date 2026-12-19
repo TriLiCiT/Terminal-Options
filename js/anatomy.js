@@ -143,7 +143,7 @@ window.Anatomy = (() => {
       else if (/^[0-9a-f]{7,40}$/.test(w)) base = 'A commit hash: the unique ID of a commit (7 characters is usually enough)';
       else if (/^(HEAD|@)([~^]\d*|@\{[^}]*\})*$/.test(w) || /^[\w./-]+[~^]\d*$/.test(w) || /@\{[^}]*\}$/.test(w)) base = 'A revision: a way to point at a commit. ~2 means two commits back';
       else if (/^[\w./@{}-]+\.\.\.?[\w./@{}-]*$/.test(w)) base = 'A range of commits: everything in the right side that is not in the left';
-      else if (/^[\w.-]+:[\w./-]+$/.test(w) && !w.includes('//')) base = 'rev:path: a file exactly as it was in that commit or tag';
+      else if (/^[\w.~^-]+:[\w./-]+$/.test(w) && !w.includes('//')) base = 'rev:path: a file exactly as it was in that commit or tag';
       else if (/^v\d/.test(w)) base = 'A version tag';
       else if (/^\$\(/.test(w)) base = 'Command substitution: replaced by the output of the command inside $( )';
       else if (w.includes('$(')) base = 'Text that includes $( ), which the shell fills in with a command\'s output';
@@ -161,6 +161,38 @@ window.Anatomy = (() => {
       else if (w === '\\') base = 'A backslash at the end of a line continues the command on the next line';
       else base = 'A name or value';
       return hint ? `${base}. Here: ${hint}.` : `${base}.`;
+   }
+
+   // which kind of argument it is, for the Options & arguments guide (js/args-guide.js has one entry per kind)
+   function argKind(w, hint, git) {
+      let k;
+      if (/^(<[A-Za-z][\w.-]*>[\/:@.]?)+$/.test(w)) k = 'placeholder';
+      else if (/^(['"]).*\1$/.test(w)) k = 'quoted';
+      else if (/^https?:\/\//.test(w)) k = 'url';
+      else if (/^[\w.-]+@[\w.-]+:/.test(w)) k = 'ssh';
+      else if (/^[\w.-]+@[\w.-]+$/.test(w)) k = 'userhost';
+      else if (/^[\w.-]+:[~/.]/.test(w) && !/^[a-z]+:\/\//.test(w)) k = 'remotepath';
+      else if (/^[0-9a-f]{7,40}$/.test(w)) k = 'hash';
+      else if (/^(HEAD|@)([~^]\d*|@\{[^}]*\})*$/.test(w) || /^[\w./-]+[~^]\d*$/.test(w) || /@\{[^}]*\}$/.test(w)) k = 'revision';
+      else if (/^[\w./@{}-]+\.\.\.?[\w./@{}-]*$/.test(w)) k = 'range';
+      else if (/^[\w.~^-]+:[\w./-]+$/.test(w) && !w.includes('//')) k = 'revpath';
+      else if (/^v\d/.test(w)) k = 'tag';
+      else if (/\$\(/.test(w)) k = 'subst';
+      else if (/^\$\w+|\$\{/.test(w)) k = 'variable';
+      else if (/[*?]|\[.*\]|\{[^}]*,[^}]*\}/.test(w)) k = 'glob';
+      else if (/^~/.test(w)) k = 'home';
+      else if (w === '.') k = 'here';
+      else if (w === '..') k = 'parent';
+      else if (w === 'origin' || w === 'upstream') k = 'remote';
+      else if (w === 'main' || w === 'master') k = 'branch';
+      else if (/^\.{1,2}\/|^\/|\/|\.\w{1,6}$/.test(w)) k = 'path';
+      else if (/^\d+$/.test(w)) k = 'number';
+      else if (/^%\d+$/.test(w)) k = 'job';
+      else k = 'name';
+      // in Git, a plain word or a slashed name with no file extension is a branch when the command takes one
+      if (git && (k === 'name' || (k === 'path' && !/^\.{0,2}\/|^\/|\.\w{1,6}$/.test(w))) && /branch/i.test(hint || '')) k = 'branch';
+      else if (git && k === 'name' && /remote/i.test(hint || '') && !/branch/i.test(hint || '')) k = 'remote';
+      return k;
    }
 
    function progMeaning(w) {
@@ -272,7 +304,7 @@ window.Anatomy = (() => {
          const w = tk.text;
 
          if (target) {
-            push({ text: w, role: 'arg', title: w === '/dev/null' ? '/dev/null · the void' : 'target file', meaning: w === '/dev/null' ? '/dev/null is a black hole: whatever goes in disappears.' : (target === '<' ? 'The file whose contents are fed into the command.' : 'The file that receives the output.') });
+            push({ text: w, role: 'arg', kind: w === '/dev/null' ? 'devnull' : 'target', title: w === '/dev/null' ? '/dev/null · the void' : 'target file', meaning: w === '/dev/null' ? '/dev/null is a black hole: whatever goes in disappears.' : (target === '<' ? 'The file whose contents are fed into the command.' : 'The file that receives the output.') });
             target = null;
             continue;
          }
@@ -286,7 +318,7 @@ window.Anatomy = (() => {
             push({ text: w, role: 'prog', title: `${w} · command run by ${by}`, meaning: `${progMeaning(w)} ${by === 'xargs' ? 'xargs runs it with the items it reads.' : 'find runs it once for every result.'}` });
             continue;
          }
-         if (w === '{}') { push({ text: w, role: 'arg', title: '{} · placeholder', meaning: 'A placeholder that gets replaced by each item (each file find found).' }); continue; }
+         if (w === '{}') { push({ text: w, role: 'arg', kind: 'findph', title: '{} · placeholder', meaning: 'A placeholder that gets replaced by each item (each file find found).' }); continue; }
          if (w === '\\;' || (w === '+' && prog !== 'chmod')) { push({ text: w, role: 'op', title: `${w} · end of -exec`, meaning: w === '+' ? 'Ends the -exec command and passes many files to it at once.' : 'Ends the command started by -exec. The backslash stops the shell from eating the semicolon.' }); continue; }
 
          if (pending) {
@@ -350,7 +382,7 @@ window.Anatomy = (() => {
                continue;
             }
             actionsOpen = false;
-            push({ text: w, role: 'arg', title: 'argument', meaning: argMeaning(w, window.GIT_ARGS && window.GIT_ARGS[sub]) });
+            push({ text: w, role: 'arg', kind: argKind(w, window.GIT_ARGS && window.GIT_ARGS[sub], true), title: 'argument', meaning: argMeaning(w, window.GIT_ARGS && window.GIT_ARGS[sub]) });
             positional++;
             continue;
          }
@@ -373,7 +405,7 @@ window.Anatomy = (() => {
             if (SUB_PROGS.has(prog) && positional === 0) role = 'sub';
             else if (prog === 'chmod' && positional === 0) role = 'val';
             else if (prog === 'ps' || w.startsWith('-')) role = 'flag';
-            push({ text: w, role, title: `${w} · ${o.name}`, meaning: optText(o) });
+            push({ text: w, role, kind: role === 'arg' ? argKind(w, stop ? stop.args : null, false) : undefined, title: `${w} · ${o.name}`, meaning: optText(o) });
             if (role === 'flag' && o.val) pending = { flag: w, val: o.val };
             positional++;
             continue;
@@ -406,11 +438,11 @@ window.Anatomy = (() => {
             continue;
          }
          if (prog === 'grep' && positional === 0) {
-            push({ text: w, role: 'arg', title: 'search pattern', meaning: argMeaning(w, 'the pattern to search for') });
+            push({ text: w, role: 'arg', kind: 'pattern', title: 'search pattern', meaning: argMeaning(w, 'the pattern to search for') });
             positional++;
             continue;
          }
-         push({ text: w, role: 'arg', title: 'argument', meaning: argMeaning(w, stop ? stop.args : null) });
+         push({ text: w, role: 'arg', kind: argKind(w, stop ? stop.args : null, prog === 'git'), title: 'argument', meaning: argMeaning(w, stop ? stop.args : null) });
          positional++;
       }
       return out;
@@ -433,7 +465,9 @@ window.Anatomy = (() => {
    }
    function showTip(span, t) {
       const el = tip();
-      el.innerHTML = `<b class="r-${t.role}">${esc(t.title || t.text)}</b><span>${esc(t.meaning || '')}</span><em>${ROLES[t.role] ? ROLES[t.role].label : ''}</em>`;
+      const label = ROLES[t.role] ? ROLES[t.role].label : '';
+      const click = ['flag', 'val', 'arg'].includes(t.role) ? ': click for its guide' : (t.ref && ['prog', 'sub'].includes(t.role)) ? ': click to open its card' : '';
+      el.innerHTML = `<b class="r-${t.role}">${esc(t.title || t.text)}</b><span>${esc(t.meaning || '')}</span><em>${label}${click}</em>`;
       el.dataset.role = t.role;
       el.hidden = false;
       const r = span.getBoundingClientRect();
@@ -519,5 +553,5 @@ window.Anatomy = (() => {
    }
 
    window.addEventListener('scroll', hideTip, { passive: true });
-   return { ROLES, analyze, render, optionRole, tokenize, index, hideTip };
+   return { ROLES, analyze, render, optionRole, tokenize, index, hideTip, argKind };
 })();

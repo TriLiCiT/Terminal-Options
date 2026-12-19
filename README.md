@@ -11,14 +11,18 @@ The page scrolls from top to bottom: the forge (a featured card), the anvil (the
   - **Click a card to flip it:** the back lists its options (tap one to read it in full), with buttons to read the whole spell or to forge it (mark it as learned, which stamps the maker's mark on it).
 - **The forge:** a card fresh off the anvil at the top. Press "Draw a card" for another.
 - **The anvil:** type any command, or pick one from the Examples menu, and watch it split into colours. Press Enter to bring the hammer down.
-  - Hover a part (or tap it on a phone) and its explanation lights up in the same colour. Click a command, option or operator to open its page.
+  - Hover a part (or tap it on a phone) and its explanation lights up in the same colour. Click a command or operator to open its card's page, or an option, value or argument to open it in the Options & arguments guide.
   - The colour key is seven **runes**: point at one to light up every part with that job, click it to keep it lit.
 - **The collection:** a binder with up to 12 cards a page.
   - Each family is a **pack**. Turn the pages with the arrows, or jump to a pack from the Packs menu.
   - Switch between the Terminal and Git decks. Filter by rarity (or hide the cards you've forged), or search. Search results get their own pages, best matches first.
 - **A card's page:** opening a card slides out its full page: what it does, a real-life use, a decoded example, every option with a deep dive, and a pro tip. Chips at the top jump to each part. "Find its card" takes you to the card in the binder.
+- **Options & arguments guide:** click any green option, teal value or violet argument in any command line (the anvil, a card's page, an example) and a big guide opens on it. It's also under "Options & args" in the top bar and in the quick menu.
+  - **Options:** all 218 spellings, A to Z. Each page explains what the option does in the command you clicked it in (with its deep dive and a decoded example), then every other command that uses the same letters, and warns you when they mean different things (`-r` is "reverse" in `ls` but "recursive" in `cp`). Stacked letters like `-czvf` get a chip per letter; clicking a value opens the option it belongs to.
+  - **Arguments:** 27 kinds, in five groups: files and folders, text and values, Git (branch, remote, hash, `HEAD~2`, `a..b`, tag), other machines (URL, `user@host`, `host:path`) and job placeholders. Each says what this one is here, what the kind is, how to write it, decoded examples, what to watch out for and related kinds.
+  - Search it, switch tabs, go Back, or open the command's card from any page. On a phone the list and the page take turns on the full screen.
 - **Search everything:** press `/` or `Ctrl K` (or the Search button) for a palette that finds cards and options together. Try `rebase`, `-r`, or a command with an option like `tar -x`. Arrow keys move, Enter opens.
-- **Quick menu:** the glowing hammer in the corner opens Random card, Search, Play, the Terminal or Git deck, and embers on or off.
+- **Quick menu:** the glowing hammer in the corner opens Random card, Search, Options & arguments, Play, the Terminal or Git deck, and embers on or off.
 - **Deep dives everywhere:** in the anvil and in every example, parts that have a full explanation get a Deep dive button. Stacked letters like `-czvf` get one explanation per letter.
 - **Play:** "Decode it" hides the colours, and you click the part a question asks for. In "Which command?" you read a real-life story with the command's name hidden, then pick the command.
 
@@ -54,9 +58,11 @@ Terminal-Options/
     ├── git-about.js    an in-depth explanation for every Git command
     ├── git-options.js  Git options, actions and argument hints
     ├── git-options-deep.js  an in-depth explanation for every Git option
-    ├── anatomy.js      the colour-coding engine
+    ├── anatomy.js      the colour-coding engine (also names the kind of every argument)
+    ├── args-guide.js   the 27 kinds of argument: what each is, how to write it, examples, pitfalls
     ├── fx.js           embers, the hammer strike on every click, and each element's spell
     ├── cards.js        the spell cards: rarity, element, sigil art, front and back
+    ├── codex.js        the Options & arguments guide
     ├── app.js          featured card, anvil and runes, collection binder, card pages, search, quick menu, games
     └── native.js       Android app only: the Back button (does nothing on the web)
 ```
